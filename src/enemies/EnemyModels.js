@@ -28,6 +28,10 @@ const SPECS = {
   bone_lord: { look: { body: 'mage', tint: '#d8d0b8', skin: 'light', hairColor: '#e8e4da' }, weapon: 'staff', style: 'staff', attack: 'cast', scale: 2.8, height: 5.2, radius: 1.6, glow: 0x00785a },
   crypt_guard:{ look: { body: 'knight', alt: true, tint: '#6a6660', skin: 'light', hair: 'buzzed', beard: true }, weapon: 'greatsword', style: 'greatsword', attack: 'slam', scale: 1.5, height: 2.8, radius: 0.85, glow: 0x3a0000 },
   dummy:     { prop: 'Dummy', height: 2.0, radius: 0.5 },
+  // story bosses
+  dire_wolf: { beast: 'wolf', height: 4.4, radius: 2.4, tint: '#3a3036', glow: 0x5a0010 },
+  fallen_knight: { look: { body: 'knight', alt: true, tint: '#2c2c36', weaponFinish: 'dark', hair: 'long', hairColor: '#d8d2c4', beard: true, skin: 'light', wear: { pauldron: true, bracers: true, belt: true } }, weapon: 'greatsword', offhand: 'shield', style: 'greatsword', attack: 'slam', scale: 2.1, height: 3.9, radius: 1.2, glow: 0x1a0800 },
+  dimmed_light: { look: { body: 'rogue_hooded', tint: '#e6eefa', skin: 'light' }, weapon: 'staff', style: 'staff', attack: 'cast', scale: 2.3, height: 4.2, radius: 1.2, glow: 0x2a4a7a, opacity: 0.82, float: 0.6 },
 };
 export const ENEMY_SPECS = SPECS;
 
@@ -53,6 +57,8 @@ class AnimatedBeast {
     this.model.traverse((n) => {
       if (n.isMesh) {
         n.material = new THREE.MeshStandardMaterial({ color: n.material.color, roughness: 0.8, metalness: 0 });
+        if (spec.tint) n.material.color.multiply(new THREE.Color(spec.tint)).multiplyScalar(1.6);
+        if (spec.glow) { n.material.emissive = new THREE.Color(spec.glow); n.material.emissiveIntensity = 0.5; }
         this.mats.push(n.material); n.frustumCulled = false;
       }
     });

@@ -44,3 +44,16 @@ QUESTS.push(
     done: 'Rahmat, botir! Endi hosilni yig\'ib olamiz.', reward: { xp: 260, gold: 70, items: [['hp_potion', 3]] } },
 );
 export const questById = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
+// Chapter 1: "So'nayotgan yurak" (The Fading Heart): story bosses tied to the prologue.
+// The old bosses stay; these are added beside them.
+QUESTS.push(
+  { id: 'q_story1', name: '1-bob: Soya bo\'ri', giver: 'maren', type: 'kill', targets: { vargul: 1 }, level: 5, after: 'q_slimes', story: true,
+    text: 'Sen o\'rmondan kelding... va ko\'zlaring boshqacha. Bilasanmi, Yashilzorda qora bo\'ri paydo bo\'ldi — Vargul. U tegib o\'tgan joyda o\'tlar kulrang tortadi. Qariyalar aytishadi: dunyoning yuragi so\'nganda soyalar uyg\'onadi. Uni o\'rmonning sharqiy chekkasida top. (Hikoya bossi)',
+    done: 'Demak, afsonalar rost... Yaratuvchi seni bejiz yubormagan.', reward: { xp: 1400, gold: 260, items: [['spirit_essence', 1]] } },
+  { id: 'q_story2', name: '1-bob: Sendan oldingi tanlangan', giver: 'maren', type: 'kill', targets: { aldren: 1 }, level: 8, after: 'q_story1', story: true,
+    text: 'Eski yilnomalarni titkiladim. Yuz yil oldin ham bir sayyoh "osmondan tushgan" edi — Ser Aldren. U Nurobodni himoya qilgan, keyin g\'oyib bo\'lgan. Endi Kulrang xarobalarning g\'arbida qora zirhli ritsar yurganini aytishyapti. Uning qalqoni oldidan zarbani qaytaradi — orqasidan hujum qil. (Hikoya bossi)',
+    done: 'Aldren... U yolg\'iz qolgani uchun qulagan ekan. Sen yolg\'iz emassan — buni unutma.', reward: { xp: 2600, gold: 480, equip: { rarity: 'epic' } } },
+  { id: 'q_story3', name: '1-bob: So\'ngan nur', giver: 'maren', type: 'kill', targets: { ilvira: 1 }, level: 14, after: 'q_story2', story: true,
+    text: 'Ayozcho\'qqi vodiysida tunlari osmondan yulduzlar tushyapti. Bu Ilvira — Yaratuvchi nurining sovib, adashgan bir parchasi. U yarim kuchida ikkiga bo\'linadi. Uni qaytar, shunda Aetherfall yuragi yana uradi. (Hikoya bossi — jamoa yoki gildiya bilan boring)',
+    done: 'Eshityapsanmi? Yer ostidan urish keldi... Yurak yana urmoqda. 1-bob tugadi — lekin bu faqat boshlanishi.', reward: { xp: 5200, gold: 900, items: [['spirit_essence', 2]], equip: { rarity: 'legendary' } } },
+);

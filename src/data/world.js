@@ -62,6 +62,10 @@ export const SPAWNERS = [
   { type: 'bramble_goblin', x: -10, z: 135, n: 4, r: 12, lvl: [11, 12] },
   // Boss hududi
   { type: 'gorrath', x: 95, z: 152, n: 1, r: 0, lvl: [12, 12], fixed: true },
+  // chapter 1 story bosses
+  { type: 'vargul', x: 174, z: -50, n: 1, r: 0, lvl: [7, 7], fixed: true },
+  { type: 'aldren', x: -152, z: 50, n: 1, r: 0, lvl: [10, 10], fixed: true },
+  { type: 'ilvira', x: -62, z: 178, n: 1, r: 0, lvl: [16, 16], fixed: true },
   // Tubsizlik qa'ri
   { type: 'grave_knight', x: DUNGEON_X, z: -40, n: 2, r: 4, lvl: [16, 17], dungeon: true },
   { type: 'frost_wraith', x: DUNGEON_X, z: -75, n: 2, r: 5, lvl: [17, 18], dungeon: true },

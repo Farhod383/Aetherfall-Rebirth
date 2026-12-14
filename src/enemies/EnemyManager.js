@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Enemy } from './Enemy.js';
 import { Gorrath } from '../bosses/Gorrath.js';
+import { Vargul, Aldren, Ilvira, CREATOR_LINES } from '../bosses/StoryBosses.js';
 import { Nyxara } from '../bosses/Nyxara.js';
 import { BoneLord } from '../bosses/BoneLord.js';
 import { ENEMIES } from '../data/enemies.js';
@@ -9,7 +10,7 @@ import { randInt, rand, chance } from '../core/utils.js';
 import { bus } from '../core/EventBus.js';
 import { generateEquipment, makeMaterial, makeConsumable, rarityById } from '../data/items.js';
 
-const BOSS_CLASSES = { gorrath: Gorrath, nyxara: Nyxara, bone_lord: BoneLord };
+const BOSS_CLASSES = { gorrath: Gorrath, nyxara: Nyxara, bone_lord: BoneLord, vargul: Vargul, aldren: Aldren, ilvira: Ilvira };
 
 export class EnemyManager {
   constructor(game) {
@@ -55,6 +56,9 @@ export class EnemyManager {
       g.ui.hud.hideBoss(e);
       g.ui.bossBanner(`${e.name} mag\'lub etildi!`, true);
       g.flags[e.type + 'Defeated'] = true;
+      // story bosses: the Creator speaks
+      const lines = CREATOR_LINES[e.type];
+      if (lines) lines.forEach((l, i) => setTimeout(() => { g.ui.chat.system(`YARATUVCHI: «${l}»`, 'quest'); if (i === 0) g.ui.questToast('Yaratuvchi ovozi', l); g.audio.play('divine'); }, 1800 + i * 3200));
       g.save.save();
     }
     if (!e.noRespawn) {
