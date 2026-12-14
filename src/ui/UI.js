@@ -45,17 +45,30 @@ export class UI {
     const has = SaveSystem.hasSave();
     const save = has ? SaveSystem.peek() : null;
     this.title = el(`<div id="title">
-      <h1 class="logo">AETHERFALL</h1>
-      <div class="sub">QAYTA TUG\'ILISH</div>
-      <div class="menu">
-        ${has ? '<button class="btn primary" data-a="continue">Davom etish</button>' : ''}
-        <button class="btn ${has ? '' : 'primary'}" data-a="new">Yangi o'yin — Prolog</button>
-        <button class="btn small" data-a="quick">Prologsiz boshlash</button>
-        <button class="btn" data-a="controls">Boshqaruv</button>
-        ${has ? '<button class="btn danger small" data-a="delete">Saqlanganni o\'chirish</button>' : ''}
+      <div class="t-shade"></div>
+      <div class="t-main">
+        <img class="t-emblem" src="${import.meta.env.BASE_URL}brand/emblem.svg" alt="" />
+        <h1 class="logo">AETHERFALL</h1>
+        <div class="sub">QAYTA TUG\'ILISH</div>
+        <div class="t-slogan">Bu shunchaki o\'yin emas. Bu — qurilayotgan dunyo.</div>
+        <div class="t-chips"><span>Mustaqil (indie) loyiha</span><span>O\'zbekistonda yaratilmoqda</span><span>Early Access sari</span></div>
+        <div class="menu">
+          ${has ? '<button class="btn primary" data-a="continue">Davom etish</button>' : ''}
+          <button class="btn ${has ? '' : 'primary'}" data-a="new">Yangi o'yin — Prolog</button>
+          <button class="btn small" data-a="quick">Prologsiz boshlash</button>
+          <button class="btn" data-a="controls">Boshqaruv</button>
+          ${has ? '<button class="btn danger small" data-a="delete">Saqlanganni o\'chirish</button>' : ''}
+        </div>
+        <div class="save-info">${save ? `Oxirgi saqlanish: <b class="gold">${esc(save.player.name)}</b> — Lv ${save.player.level} ${CLASSES[save.player.classId].name}` : ''}</div>
       </div>
-      <div class="save-info">${save ? `Oxirgi saqlanish: <b class="gold">${esc(save.player.name)}</b> — Lv ${save.player.level} ${CLASSES[save.player.classId].name}` : ''}</div>
-      <div class="foot">Original fantastik anime action-MMORPG prototipi · Three.js</div>
+      <div class="t-news">
+        <div class="t-news-h">YANGILANISH 0.3 · PROLOG</div>
+        <div class="t-card"><b>Ikkinchi hayot</b><span>Oddiy qishloqdan Yaratuvchi huzuriga — o\'yin endi kinematik prolog bilan boshlanadi.</span></div>
+        <div class="t-card"><b>Yangi qiyofa</b><span>Yuz shakli, teri, soch, tana va kiyimning har bir qismi — 3D ko\'rinishda.</span></div>
+        <div class="t-card"><b>Yashilzor o\'rmonida uyg\'onish</b><span>O\'yinni o\'ynab o\'rganasiz: harakat, jang, inventar va birinchi quest.</span></div>
+        <div class="t-card"><b>Topshiriqlar doskasi</b><span>Bosssiz ov ishlari va hamma uchun ochiq gildiya topshiriqlari.</span></div>
+      </div>
+      <div class="foot">AETHERFALL · Mustaqil fantasy MMORPG · Ishlab chiqilmoqda · O\'yindagi barcha kadrlar real vaqtda chizilgan</div>
     </div>`);
     this.root.appendChild(this.title);
     this.title.addEventListener('click', (e) => {

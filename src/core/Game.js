@@ -161,9 +161,12 @@ export class Game {
   clearPreview() { if (this.previewModel) { this.previewModel.dispose(); this.previewModel = null; } }
   _updatePreview(dt) {
     if (!this.previewModel) {
-      const a = this.time * 0.04;
-      this.camera.position.set(Math.sin(a) * 85, 32, Math.cos(a) * 85);
-      this.camera.lookAt(0, 8, 0);
+      // entry screen: a slow, low crane around Nurobod in the golden hour
+      if (!this._titleLit) { this._titleLit = true; this.world.env?.setHour?.(17.4); }
+      const a = 0.6 + this.time * 0.022;
+      const r = 54 + Math.sin(this.time * 0.05) * 8;
+      this.camera.position.set(Math.sin(a) * r, 15 + Math.sin(this.time * 0.07) * 4, Math.cos(a) * r);
+      this.camera.lookAt(Math.sin(a + 0.6) * 6, 7, Math.cos(a + 0.6) * 6);
       return;
     }
     this.previewAnimT += dt;

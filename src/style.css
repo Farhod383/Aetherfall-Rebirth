@@ -52,13 +52,30 @@ button { font-family: var(--font); cursor: pointer; }
 h3 { font-family: var(--font-title); color: var(--gold); margin: 12px 0 6px; font-size: 14px; letter-spacing: 1px; }
 
 /* ---------- title & creation ---------- */
-#title { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(10,12,22,.35), rgba(5,6,10,.85)); }
-#title .logo { font-family: var(--font-title); font-size: 64px; letter-spacing: 8px; color: var(--gold); text-shadow: 0 0 30px rgba(227,192,106,.5), 0 4px 0 #3a2a10; margin: 0; }
-#title .sub { font-family: var(--font-title); letter-spacing: 10px; color: #cfd8dc; margin: 4px 0 40px; font-size: 18px; }
-#title .menu { display: flex; flex-direction: column; gap: 10px; width: 260px; }
+@font-face { font-family: 'Cinzel'; font-weight: 700; src: url('/fonts/cinzel-latin-700-normal.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Cinzel'; font-weight: 900; src: url('/fonts/cinzel-latin-900-normal.woff2') format('woff2'); font-display: swap; }
+#title { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-start; padding-left: 8vw; }
+#title .t-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(6,7,12,.88) 0%, rgba(6,7,12,.55) 38%, rgba(6,7,12,0) 70%), linear-gradient(0deg, rgba(6,7,12,.7), rgba(6,7,12,0) 30%); }
+#title .t-main { position: relative; display: flex; flex-direction: column; align-items: center; width: 460px; animation: titleIn 1.6s ease both; }
+@keyframes titleIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+#title .t-emblem { width: 132px; height: 132px; filter: drop-shadow(0 0 24px rgba(227,192,106,.45)); margin-bottom: 6px; }
+#title .logo { font-family: var(--font-title); font-weight: 900; font-size: 58px; letter-spacing: 10px; margin: 0; background: linear-gradient(180deg, #FFF1C9 0%, #E3C06A 55%, #9C7426 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 3px 10px rgba(0,0,0,.7)); }
+#title .sub { font-family: var(--font-title); font-weight: 700; letter-spacing: 12px; color: #f4e6c4; margin: 6px 0 14px; font-size: 15px; padding-left: 12px; }
+#title .t-slogan { font-family: var(--font-title); font-weight: 700; color: #e9dfc6; font-size: 15px; letter-spacing: 1px; margin-bottom: 12px; text-shadow: 0 2px 8px #000; text-align: center; }
+#title .t-chips { display: flex; gap: 6px; margin-bottom: 26px; flex-wrap: wrap; justify-content: center; }
+#title .t-chips span { font-size: 11px; letter-spacing: 1px; color: #d8c79a; border: 1px solid rgba(227,192,106,.35); background: rgba(227,192,106,.08); padding: 3px 10px; border-radius: 12px; }
+#title .menu { display: flex; flex-direction: column; gap: 10px; width: 280px; }
 #title .menu .btn { padding: 12px; font-size: 16px; }
 #title .save-info { margin-top: 14px; color: var(--muted); font-size: 12px; min-height: 16px; }
-#title .foot { position: absolute; bottom: 14px; color: #6d6a62; font-size: 11px; }
+#title .t-news { position: absolute; right: 3vw; bottom: 54px; width: 330px; display: flex; flex-direction: column; gap: 8px; animation: titleIn 1.6s .4s ease both; }
+#title .t-news-h { font-family: var(--font-title); font-weight: 700; font-size: 12px; letter-spacing: 3px; color: #E3C06A; background: rgba(8,10,18,.7); padding: 6px 10px; border-radius: 4px; align-self: flex-start; }
+#title .t-card { background: rgba(8,10,18,.62); border: 1px solid rgba(227,192,106,.22); border-left: 3px solid #E3C06A; border-radius: 4px; padding: 9px 12px; backdrop-filter: blur(3px); }
+#title .t-card b { display: block; font-family: var(--font-title); color: #f4e6c4; font-size: 13px; margin-bottom: 2px; }
+#title .t-card span { color: #bdb6a6; font-size: 12px; line-height: 1.4; }
+#title .foot { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; color: #8a8576; font-size: 11px; letter-spacing: 1px; }
+#loading .le { width: 120px; height: 120px; filter: drop-shadow(0 0 22px rgba(227,192,106,.4)); animation: lePulse 2.4s ease-in-out infinite; }
+@keyframes lePulse { 50% { filter: drop-shadow(0 0 38px rgba(227,192,106,.7)); } }
+#loading .lt { color: #cfc6b4; font-size: 13px; max-width: 520px; text-align: center; min-height: 36px; margin-top: 8px; letter-spacing: .5px; font-family: var(--font); }
 
 #creation { position: absolute; inset: 0; display: flex; justify-content: space-between; padding: 24px; pointer-events: none; }
 #creation > * { pointer-events: auto; }
