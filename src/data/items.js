@@ -38,6 +38,7 @@ export const MATERIALS = {
   arcane_dust: { name: 'Sehrli chang', icon: '✨', rarity: 'uncommon', value: 10, desc: 'Sehrdan qolgan yaltiroq chang.' },
   spirit_essence: { name: 'Ruh mohiyati', icon: '🔷', rarity: 'rare', value: 40, desc: 'Elita monstrlardan tushadi.' },
   ancient_core: { name: 'Qadimiy yadro', icon: '🟠', rarity: 'epic', value: 300, desc: 'Tosh Titanning hali iliq yuragi.' },
+  moon_lily: { name: 'Oy nilufari', icon: '🪷', rarity: 'uncommon', value: 25, desc: 'Yorug\'lik taratuvchi sirli o\'simlik. Tabiblar undan iksir tayyorlaydi.' },
   void_heart: { name: 'Bo\'shliq yuragi', icon: '🟣', rarity: 'legendary', value: 600, desc: 'Bo\'shliq Malikasining urib turgan parchasi.' },
 };
 export const CONSUMABLES = {

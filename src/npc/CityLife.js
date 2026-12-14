@@ -46,6 +46,11 @@ export class CityLife {
     }
     // guards: patrol routes around the walls and gates
     const routes = [[[0, -52], [30, -40], [52, 0], [30, 40], [0, 52]], [[0, 52], [-30, 40], [-52, 0], [-30, -40], [0, -52]], [[56, 4], [56, -4]], [[-56, -4], [-56, 4]]];
+    // gate sentries: two at every gate, facing the road
+    for (const [gx, gz, yaw] of [[64.5, 0, Math.PI / 2], [-64.5, 0, -Math.PI / 2], [0, 64.5, 0], [0, -64.5, Math.PI]]) for (const s of [-1, 1]) {
+      const ox = gz === 0 ? 0 : s * 3.4, oz = gz === 0 ? s * 3.4 : 0;
+      this._add({ kind: 'sentry', x: gx + ox, z: gz + oz, yaw, static: true, look: { body: 'knight', alt: s > 0, hair: 'buzzed', beard: s < 0, showHelmet: false }, weapon: 'lance', offhand: 'shield', name: 'Darvoza soqchisi', title: 'Nurobod' });
+    }
     routes.forEach((r, i) => this._add({ kind: 'guard', x: r[0][0], z: r[0][1], route: r, ri: 0, look: { body: 'knight', alt: true, hair: 'buzzed', beard: Math.random() < 0.5, showHelmet: false }, weapon: 'sword', offhand: 'shield', speed: 1.7, name: i < 2 ? 'Shahar soqchisi' : 'Darvoza soqchisi' }));
     // merchants at stalls
     for (const [x, z, face] of [[24, -12.2, 0], [36, -12.2, 0], [30, 12.2, Math.PI], [44, 12.2, Math.PI]]) {

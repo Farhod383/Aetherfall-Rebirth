@@ -78,6 +78,10 @@ export class AudioManager {
       case 'death': this.tone(300, 1.2, 'sawtooth', 0.15, 0.25); break;
       case 'enemyDeath': this.tone(220, 0.35, 'triangle', 0.15, 0.4); this.noiseBurst(0.2, 600, 1, 0.2, 'lowpass'); break;
       case 'bossDeath': this.tone(110, 1.5, 'sawtooth', 0.25, 0.3); this.noiseBurst(1.2, 400, 0.5, 0.5, 'lowpass', 0.2); break;
+      case 'divine': [523, 659, 784, 1047].forEach((f, k) => this.tone(f, 2.6, 'sine', 0.05, 1, k * 0.09)); break;
+      case 'flash': this.noiseBurst(1.4, 3000, 0.4, 0.12, 'highpass', 0.3); this.tone(1568, 1.8, 'sine', 0.05, 0.5); break;
+      case 'wake': this.tone(330, 1.6, 'sine', 0.06, 1.5); this.tone(494, 1.6, 'sine', 0.04, 1.5, 0.3); break;
+      case 'pickup': this.tone(880, 0.12, 'triangle', 0.08, 1.5); this.tone(1320, 0.18, 'triangle', 0.06, 1.2, 0.07); break;
       case 'roar': this.tone(80, 0.9, 'sawtooth', 0.3, 0.6); this.noiseBurst(0.9, 300, 0.5, 0.4, 'lowpass'); break;
       case 'levelup': [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.3, 'triangle', 0.2, 1, i * 0.09)); break;
       case 'questAccept': [440, 660].forEach((f, i) => this.tone(f, 0.2, 'sine', 0.15, 1, i * 0.08)); break;
@@ -98,6 +102,10 @@ export class AudioManager {
       case 'summon': this.tone(100, 0.8, 'sawtooth', 0.15, 2); break;
       case 'portal': this.tone(200, 0.8, 'sine', 0.2, 3); this.tone(300, 0.8, 'triangle', 0.1, 3); break;
       case 'thunder': this.noiseBurst(2.2, 180, 0.5, 0.5, 'lowpass', 0.4); this.noiseBurst(0.5, 900, 0.6, 0.25, 'lowpass', 0.3, 0.05); break;
+      case 'divine': [523, 659, 784, 1047].forEach((f, k) => this.tone(f, 2.6, 'sine', 0.05, 1, k * 0.09)); break;
+      case 'flash': this.noiseBurst(1.4, 3000, 0.4, 0.12, 'highpass', 0.3); this.tone(1568, 1.8, 'sine', 0.05, 0.5); break;
+      case 'wake': this.tone(330, 1.6, 'sine', 0.06, 1.5); this.tone(494, 1.6, 'sine', 0.04, 1.5, 0.3); break;
+      case 'pickup': this.tone(880, 0.12, 'triangle', 0.08, 1.5); this.tone(1320, 0.18, 'triangle', 0.06, 1.2, 0.07); break;
       case 'roar': this.tone(110, 0.5, 'sawtooth', 0.18, 0.7); this.noiseBurst(0.45, 600, 0.8, 0.2, 'bandpass', 0.6); break;
       default: break;
     }
@@ -143,13 +151,23 @@ export class AudioManager {
     }
   }
   // gentle generative ambient pad
+  // mood: default | home | divine | forest | city — the next chord picks the new set,
+  // so scene changes cross-fade naturally through the long chord envelopes
+  setMood(m) { this.mood = m; if (!this.musicOn) this.startMusic(); }
   startMusic() {
     if (!this.ctx || this.musicOn) return;
     this.musicOn = true;
-    const chords = [[220, 277, 330], [196, 247, 294], [174, 220, 262], [196, 247, 330]];
+    const SETS = {
+      default: [[220, 277, 330], [196, 247, 294], [174, 220, 262], [196, 247, 330]],
+      home: [[262, 330, 392], [220, 262, 330], [175, 220, 262], [196, 247, 294]],
+      divine: [[392, 494, 587], [440, 554, 659], [349, 440, 523], [330, 415, 494]],
+      forest: [[220, 262, 330], [196, 247, 294], [175, 208, 262], [165, 208, 247]],
+      city: [[294, 370, 440], [247, 311, 370], [196, 247, 294], [220, 277, 330]],
+    };
     let i = 0;
     const playChord = () => {
       if (!this.musicOn) return;
+      const chords = SETS[this.mood] || SETS.default;
       const c = this.ctx, t = c.currentTime;
       for (const f of chords[i % chords.length]) {
         const o = c.createOscillator(), g = c.createGain();

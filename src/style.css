@@ -456,3 +456,54 @@ h3 { font-family: var(--font-title); color: var(--gold); margin: 12px 0 6px; fon
 .mission .mtext { font-size: 12px; line-height: 1.45; }
 .mission .mfoot { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 12px; gap: 8px; }
 .tag { font-size: 10px; padding: 1px 6px; border-radius: 8px; background: rgba(179,107,255,.25); color: #d9b8ff; }
+
+/* ---------- 3D creator (v3.3) ---------- */
+#creation .panel.scroll { overflow-y: auto; max-height: calc(100vh - 120px); }
+.ctabs { display: flex; gap: 4px; margin: 14px 0 4px; border-bottom: 1px solid rgba(255,255,255,.08); }
+.ctabs button { flex: 1; padding: 7px 4px; background: none; border: none; border-bottom: 2px solid transparent; color: var(--muted); font-family: var(--font-title); font-size: 12px; letter-spacing: 1px; cursor: pointer; }
+.ctabs button.on { color: var(--gold); border-bottom-color: var(--gold); }
+.sl { display: grid; grid-template-columns: 96px 1fr 44px; align-items: center; gap: 8px; margin: 6px 0; font-size: 12px; color: #d6d0c0; }
+.sl input[type=range] { width: 100%; accent-color: var(--gold); }
+.sl b { font-weight: 500; color: var(--gold); text-align: right; font-size: 11px; }
+#creation .camctl { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; background: rgba(10,12,18,.55); border: 1px solid rgba(255,255,255,.08); padding: 6px 10px; border-radius: 20px; }
+#creation .camctl button { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); color: var(--text); border-radius: 14px; padding: 4px 12px; cursor: pointer; font-size: 12px; }
+#creation .camctl span { color: var(--muted); font-size: 11px; }
+#creation.prologue .panel { background: rgba(8,10,20,.62); border-color: rgba(255,226,160,.25); backdrop-filter: blur(4px); }
+
+/* ---------- cinematic prologue ---------- */
+#cine { position: absolute; inset: 0; z-index: 40; pointer-events: none; }
+#cine > * { pointer-events: auto; }
+#cine .lb { position: absolute; left: 0; right: 0; height: 0; background: #000; transition: height .9s ease; pointer-events: none; }
+#cine .lb.top { top: 0; } #cine .lb.bot { bottom: 0; }
+#cine.bars .lb { height: 9vh; }
+#cine .cine-fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+#cine .cine-title { position: absolute; left: 0; right: 0; top: 30%; text-align: center; opacity: 0; pointer-events: none; }
+#cine .cine-title.on { animation: cineTitle 5s ease forwards; }
+#cine .cine-title .b { font-family: var(--font-title); font-size: 44px; letter-spacing: 10px; color: #f4e6c4; text-shadow: 0 0 24px rgba(255,210,140,.5); }
+#cine .cine-title .s { margin-top: 10px; color: #cfc6b4; letter-spacing: 4px; font-size: 14px; }
+@keyframes cineTitle { 0% { opacity: 0; transform: translateY(8px); } 20%,75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+#cine .cine-sub { position: absolute; left: 50%; bottom: 13vh; transform: translateX(-50%); max-width: 70vw; text-align: center; font-size: 18px; color: #f0ead8; text-shadow: 0 2px 6px #000, 0 0 2px #000; opacity: 0; transition: opacity .6s; pointer-events: none; font-style: italic; }
+#cine .cine-sub.on { opacity: 1; }
+#cine .cine-box { position: absolute; left: 50%; bottom: 10.5vh; transform: translateX(-50%); width: min(820px, 82vw); padding: 16px 24px 12px; background: linear-gradient(180deg, rgba(8,10,20,.35), rgba(8,10,20,.82)); border-top: 1px solid rgba(255,220,150,.35); border-radius: 4px; animation: cineIn .5s ease; cursor: pointer; }
+@keyframes cineIn { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+#cine .cine-box .who { font-family: var(--font-title); color: #ffd99a; letter-spacing: 3px; font-size: 13px; margin-bottom: 6px; }
+#cine .cine-box .txt { font-size: 18px; line-height: 1.5; color: #f3eee2; min-height: 54px; }
+#cine .cine-box .opts { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+#cine .opt { text-align: left; background: rgba(255,255,255,.04); border: 1px solid rgba(255,220,150,.18); color: #efe6d0; padding: 8px 12px; border-radius: 3px; font-size: 15px; cursor: pointer; transition: all .15s; }
+#cine .opt:hover { background: rgba(255,210,140,.12); border-color: rgba(255,210,140,.6); padding-left: 18px; }
+#cine .opt span { display: inline-block; width: 22px; color: #ffd99a; font-weight: 600; }
+#cine .cine-box .hint { text-align: right; font-size: 11px; color: rgba(255,255,255,.4); margin-top: 4px; }
+#cine .cine-skip { position: absolute; right: 22px; top: calc(9vh + 14px); background: rgba(0,0,0,.35); color: rgba(255,255,255,.75); border: 1px solid rgba(255,255,255,.2); padding: 6px 14px; border-radius: 16px; cursor: pointer; font-size: 12px; }
+#cine .cine-skip:hover { color: #fff; border-color: #fff; }
+/* contextual tutorial hint */
+.hint-card { position: absolute; left: 50%; top: 92px; transform: translateX(-50%); padding: 10px 18px; background: rgba(8,10,18,.62); border: 1px solid rgba(255,220,150,.22); border-radius: 6px; text-align: center; pointer-events: none; min-width: 280px; animation: hintIn .45s ease; backdrop-filter: blur(3px); }
+.hint-card .ht { font-family: var(--font-title); color: #ffd99a; font-size: 11px; letter-spacing: 3px; margin-bottom: 4px; }
+.hint-card .hd { color: #f1ecdf; font-size: 15px; line-height: 1.45; }
+.hint-card kbd { display: inline-block; min-width: 22px; padding: 1px 7px; margin: 0 2px; border: 1px solid rgba(255,255,255,.4); border-bottom-width: 3px; border-radius: 4px; background: rgba(255,255,255,.08); font-family: inherit; font-size: 13px; color: #fff; }
+.hint-card .hp { color: #9fe0a0; font-size: 12px; margin-top: 4px; }
+.hint-card.done { border-color: rgba(120,220,130,.6); }
+@keyframes hintIn { from { transform: translate(-50%, -8px); } to { transform: translate(-50%, 0); } }
+.eyelids { position: absolute; inset: 0; pointer-events: none; z-index: 39; }
+.eyelids i { position: absolute; left: -5%; right: -5%; height: 52%; background: #000; transition: transform 1.2s ease; }
+.eyelids i.t { top: 0; border-radius: 0 0 50% 50% / 0 0 40% 40%; }
+.eyelids i.b { bottom: 0; border-radius: 50% 50% 0 0 / 40% 40% 0 0; }

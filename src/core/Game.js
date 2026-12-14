@@ -23,6 +23,8 @@ import { PvPSystem } from '../pvp/PvPSystem.js';
 import { SaveSystem } from '../save/SaveSystem.js';
 import { AudioManager } from '../audio/AudioManager.js';
 import { UI } from '../ui/UI.js';
+import { Prologue } from '../prologue/Prologue.js';
+import { ForestPrologue, WAKE } from '../prologue/ForestPrologue.js';
 import { CLASSES } from '../data/classes.js';
 import { PLAYER_SPAWN, WAYPOINTS } from '../data/world.js';
 import { DEFAULT_SETTINGS } from './settings.js';
@@ -64,6 +66,7 @@ export class Game {
     this.save = new SaveSystem(this);
     this.post = new PostFX(this);
     this.ui = new UI(this);
+    this.prologue = new Prologue(this);
     this.applySettings();
 
     window.addEventListener('resize', () => this.resize());
@@ -148,8 +151,10 @@ export class Game {
     const cls = CLASSES[opts.classId];
     this.previewModel = new GLBCharacter({ ...opts.look, weapon: cls.weapon });
     if (cls.offhand && cls.weapon !== 'staff') this.previewModel.setOffhand(true);
-    this.previewModel.root.position.set(this.previewSpot.x, this.world.getHeight(this.previewSpot.x, this.previewSpot.z), this.previewSpot.z);
-    this.scene.add(this.previewModel.root);
+    const pro = this.prologue?.active ? this.prologue : null;
+    const spot = pro ? pro.previewSpot : this.previewSpot;
+    this.previewModel.root.position.set(spot.x, pro ? spot.y : this.world.getHeight(spot.x, spot.z), spot.z);
+    (pro ? pro.scene : this.scene).add(this.previewModel.root);
     this.previewAnimT = 0;
     this.previewStyle = cls.weapon;
   }
@@ -162,23 +167,37 @@ export class Game {
       return;
     }
     this.previewAnimT += dt;
-    this.previewModel.root.rotation.y = Math.sin(this.previewAnimT * 0.5) * 0.5;
-    const cyc = this.previewAnimT % 5;
+    this.previewModel.root.rotation.y = this.previewYaw || 0;
+    const cyc = this.previewAnimT % 7;
     const st = this.previewStyle;
-    const action = cyc > 3.5 && cyc < 4.4 ? (st === 'staff' ? 'cast' : st === 'bow' || st === 'gun' ? 'shoot' : 'slash') : null;
-    this.previewModel.animate(dt, { speed: 0, grounded: true, action, t: (cyc - 3.5) / 0.9, style: st, combat: true });
-    const p = this.previewModel.root.position;
-    this.camera.position.set(p.x, p.y + 1.7, p.z + 4.8);
-    this.camera.lookAt(p.x, p.y + 1.1, p.z);
+    const faceCam = this.previewCam === 'face';
+    const action = !faceCam && cyc > 5.5 && cyc < 6.4 ? (st === 'staff' ? 'cast' : st === 'bow' || st === 'gun' ? 'shoot' : 'slash') : null;
+    this.previewModel.animate(dt, { speed: 0, grounded: true, action, t: (cyc - 5.5) / 0.9, style: st, combat: !faceCam });
+    // orbit camera: smooth between full-body and face close-up
+    const p = this.previewModel.root.position, h = this.previewModel.height || 1.82;
+    const k = (this._pcK ?? 0) + ((faceCam ? 1 : 0) - (this._pcK ?? 0)) * Math.min(1, dt * 4); this._pcK = k;
+    const z = this.previewZoom || 1;
+    const dist = (4.6 - 3.55 * k) * z, ty = h * (0.6 + 0.33 * k), cy = h * (0.88 + 0.06 * k);
+    this.camera.position.set(p.x, p.y + cy, p.z + dist);
+    this.camera.lookAt(p.x, p.y + ty, p.z);
   }
 
   // ---------------- session ----------------
-  startNew({ name, gender, classId, look }) {
+  startNew({ name, gender, classId, look, prologue }) {
     SaveSystem.deleteSave();
     this.flags = {};
     this.discovered = { wp_city: true };
+    if (prologue) {
+      // reborn in the forest: the prologue tutorial continues there
+      this.flags = { origin: prologue.origin, perk: prologue.perk, prologue: { step: 0 } };
+      this.discovered = {};
+      this._begin({ player: { name, gender, classId, look, x: WAKE.x, z: WAKE.z, yaw: WAKE.yaw }, isNew: true });
+      this.forest = new ForestPrologue(this, { fresh: true });
+      return;
+    }
     this._begin({ player: { name, gender, classId, look, x: PLAYER_SPAWN.x, z: PLAYER_SPAWN.z, yaw: Math.PI }, isNew: true });
   }
+  inPrologue() { return !!(this.flags?.prologue && !this.flags.prologueDone); }
   continueGame() {
     const data = this.save.load();
     if (!data) return false;
@@ -186,6 +205,7 @@ export class Game {
     this.discovered = data.discovered || { wp_city: true };
     this.playTime = data.playTime || 0;
     this._begin({ ...data, isNew: false });
+    if (this.inPrologue()) this.forest = new ForestPrologue(this, { fresh: false });
     return true;
   }
   _begin(data) {
@@ -258,7 +278,7 @@ export class Game {
     this.ui.panels.closeAll();
     this.teleport(wp.x + 2.5, wp.z + 2.5, false);
   }
-  controlsActive() { return this.state === 'playing' && !this.ui.modalOpen() && !this.ui.chat.focused && !this.paused && !this.pvp?.spectating; }
+  controlsActive() { return this.state === 'playing' && !this.cinematic && !this.ui.modalOpen() && !this.ui.chat.focused && !this.paused && !this.pvp?.spectating; }
   hitStop(t) { this.hitStopT = Math.max(this.hitStopT, t); }
 
   // ---------------- main loop ----------------
@@ -271,6 +291,12 @@ export class Game {
       this.world.update(dt, this.time, this.previewSpot);
       this.input.endFrame();
       this.post.render();
+      return;
+    }
+    if (this.state === 'prologue') {
+      this.time += dt;
+      this.prologue.update(dt);
+      this.input.endFrame();
       return;
     }
     if (this.paused) { this.input.endFrame(); this.ui.update(0); this.post.render(); return; }
@@ -287,8 +313,10 @@ export class Game {
       if (inp.wasPressed('KeyF') && this.party.members.length) this.party.command(this.party.mode === 'follow' ? 'attack' : this.party.mode === 'attack' ? 'hold' : 'follow');
     }
     const focus = this.pvp.spectating ? this.pvp.spectateFocus() : p.pos;
-    this.cameraCtl.update(dt, inp, focus);
+    if (this.camOverride) this.camOverride(dt);
+    else this.cameraCtl.update(dt, inp, focus);
     p.update(dt);
+    this.forest?.update(dt);
     this.skills.update(dt);
     this.enemies.update(dt);
     this.party.update(dt);
@@ -319,6 +347,7 @@ export class Game {
     this.ui.update(dt);
     if (this.world.fountainPos && Math.random() < 0.5 && Math.hypot(p.pos.x, p.pos.z) < 60) this.particles.emit(this.world.fountainPos, { count: 1, color: 0xbfe6ff, speed: 1.5, up: 4, gravity: 9, life: 0.9, size: 0.25 });
     inp.endFrame();
+    if (this.camFix) { this.camera.position.set(...this.camFix.p); this.camera.lookAt(...this.camFix.l); }
     this.post.render();
   }
 }

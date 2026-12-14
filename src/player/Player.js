@@ -72,7 +72,10 @@ export class Player {
     const b = { atk: 0, def: 0, crit: 0, spd: 0, regen: 0, haste: 0 };
     for (const bf of this.buffs) for (const k in bf.buff) b[k] = (b[k] || 0) + bf.buff[k];
     const form = this.myriad ? MYRIAD_FORMS[this.form].bonus : {};
-    const maxHp = Math.round(c.base.hp + c.grow.hp * l + (eq.hp || 0));
+    // prologue vow (chosen in the divine encounter)
+    const perk = this.game.flags?.perk;
+    if (perk === 'will') b.atk += 0.05;
+    const maxHp = Math.round((c.base.hp + c.grow.hp * l + (eq.hp || 0)) * (perk === 'guardian' ? 1.08 : 1));
     const maxMp = c.resource === 'mana' ? Math.round(c.base.mp + 9 * l + (eq.mp || 0)) : 100 + Math.round((eq.mp || 0) * 0.3);
     this.stats = {
       maxHp, maxMp,
@@ -146,6 +149,7 @@ export class Player {
   // ---------------- XP ----------------
   gainXP(n) {
     if (this.level >= MAX_LEVEL) return;
+    if (this.game.flags?.perk === 'seeker') n = Math.round(n * 1.1);
     this.xp += n;
     this.game.ui.chat.system(`+${n} XP`, 'xp');
     while (this.level < MAX_LEVEL && this.xp >= xpToNext(this.level)) {
@@ -223,7 +227,8 @@ export class Player {
     const lost = Math.floor(this.game.inventory.gold * 0.05);
     this.game.inventory.gold -= lost;
     if (lost) this.game.ui.chat.system(`${lost} oltin yo\'qotdingiz.`, 'warn');
-    this.game.teleport(0, 8, false);
+    const rp = this.game.forest?.respawnPoint?.();
+    this.game.teleport(rp ? rp.x : 0, rp ? rp.z : 8, false);
     this.iframes = 2;
   }
 
@@ -473,7 +478,8 @@ export class Player {
     this.model.root.position.set(ps.x, this.pos.y + ps.y, ps.z);
     this.model.root.rotation.y = ps.yaw;
     if (ps.kind === 'sleep') { this.heal(this.stats.maxHp * 0.08 * dt, true); this.restoreMp(this.stats.maxMp * 0.08 * dt); }
-    this.model.animate(dt, { pose: ps.kind, speed: 0, grounded: true });
+    this.model.animate(dt, { pose: ps.kind, speed: 0, grounded: true, wakeT: ps.wakeT });
+    if (ps.kind === 'wake') return;
     const ctrl = this.game.controlsActive();
     if (ctrl && (ps.t > 0.4) && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].some((k) => inp.wasPressed(k) || inp.isDown(k))) this.standUp();
     if (ps.kind === 'sleep' && ps.t > 6) this.standUp();

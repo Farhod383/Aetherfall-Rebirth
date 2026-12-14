@@ -178,10 +178,10 @@ export class HUD {
     const g = this.game;
     if (!g.quests) return;
     const list = g.quests.activeList();
-    const bl = g.bounties?.trackerLines() || [];
+    const bl = [...(g.forest?.trackerLines() || []), ...(g.bounties?.trackerLines() || [])];
     this.$.tracker.classList.toggle('hidden', !list.length && !bl.length);
     this.$.tracker.innerHTML = (list.length ? `<h4>QUESTLAR</h4>` : '') + list.slice(0, 3).map(({ q, status, lines }) => `<div class="q ${status}"><div class="qn">${status === 'ready' ? '✔ ' : '◆ '}${esc(q.name)}</div>${lines.map((l) => `<div class="ql">${esc(l)}</div>`).join('')}</div>`).join('')
-      + (bl.length ? `<h4>TOPSHIRIQLAR (B)</h4>` + bl.slice(0, 4).map((b) => `<div class="q ${b.done ? 'ready' : ''}"><div class="qn">${b.done ? '✔ ' : ''}${esc(b.name)}</div><div class="ql">${esc(b.line)}</div></div>`).join('') : '');
+      + (bl.length ? `<h4>${g.inPrologue?.() ? 'VAZIFA' : 'TOPSHIRIQLAR (B)'}</h4>` + bl.slice(0, 4).map((b) => `<div class="q ${b.done ? 'ready' : ''}"><div class="qn">${b.done ? '✔ ' : ''}${esc(b.name)}</div><div class="ql">${esc(b.line)}</div></div>`).join('') : '');
   }
 
   update(dt) {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { applyFace, setFace } from './faceMorph.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { Assets } from '../assets/AssetManager.js';
 import { BODY_PRESETS } from '../assets/humans.js';
@@ -95,7 +96,9 @@ export class HumanCharacter {
     if (this.o.hair && !this.o.hood) parts.push('hair_' + this.o.hair);
     if (this.o.beard) parts.push('hair_beard');
     parts.push(this.o.gender === 'f' ? 'hair_eyebrows_female' : 'hair_eyebrows_regular');
-    for (const p of parts) this._attachPart(p);
+    this.headMeshes = [];
+    for (const p of parts) this.headMeshes.push(...this._attachPart(p));
+    this.faceOn = applyFace(this.headMeshes, this.o.face, this.o.gender);
     // materials: clone, apply variants, prepare for flashes
     this.mats = [];
     const alt = this.o.alt ? Assets.texture('htex', this.o.outfit === 'peasant' ? 'peasant_alt' : 'ranger_alt') : null;
@@ -107,7 +110,7 @@ export class HumanCharacter {
       if (/Hood/i.test(n.name)) n.visible = !!this.o.hood;
       if (alt && /Ranger|Peasant/.test(mn)) n.material.map = alt;
       if (this.o.tint && /Ranger|Peasant/.test(mn)) n.material.color.set(this.o.tint);
-      if (skin && /Superhero/.test(mn)) n.material.map = skin;
+      if (skin && /Superhero/.test(mn)) { n.material.map = skin; if (this.o.skinTint) n.material.color.set(this.o.skinTint); }
       if (/Hair/.test(mn)) n.material.color.set(this.o.hairColor || (this.o.gender === 'f' ? '#6a4426' : '#3a2616'));
       if (/Hair|Eye/.test(mn)) { n.material.alphaTest = 0.35; n.castShadow = !/Eye/.test(mn); }
       n.material.envMapIntensity = 0.8;
@@ -122,9 +125,13 @@ export class HumanCharacter {
     // normalise height (assets are ~1.8 m but be safe)
     this.model.updateMatrixWorld(true);
     const s = TARGET_HEIGHT / 1.8;
-    this.model.scale.multiplyScalar(s);
+    // body proportions within realistic limits: height 0.94-1.06, build 0.92-1.1
+    const hs = Math.min(1.06, Math.max(0.94, this.o.heightScale || 1));
+    const bs = Math.min(1.1, Math.max(0.92, this.o.build || 1));
+    this.model.scale.multiplyScalar(s * hs);
+    this.model.scale.x *= bs; this.model.scale.z *= bs;
     this.root.scale.setScalar(this.o.scale);
-    this.height = TARGET_HEIGHT * this.o.scale;
+    this.height = TARGET_HEIGHT * this.o.scale * hs;
     this.handR = this.bones.hand_r || this.model;
     this.handL = this.bones.hand_l || this.model;
     this._computeBackSlot();
@@ -151,7 +158,10 @@ export class HumanCharacter {
       this.model.add(m);
       m.bind(sk, bindMatrix);
     }
+    return meshes;
   }
+  // live customisation (character creator)
+  setFace(face) { if (this.faceOn) setFace(this.headMeshes, face); }
   // --- animation ---
   _action(name) {
     if (this.actions.has(name)) return this.actions.get(name);
@@ -319,6 +329,13 @@ export class HumanCharacter {
     // draw weapons for combat, actions and blocking; sling them otherwise
     this._sheathe(!(st.combat || st.action || st.blocking || st.dead) && !this.o.alwaysArmed);
     if (st.dead) { this._play('Death01', 0.15, true); this.mixer.update(dt); return; }
+    if (st.pose === 'wake') {
+      // lying on the ground -> getting up, scrubbed by the prologue (wakeT 0..1)
+      const a = this._play('LayToIdle', 0, true);
+      if (a) { a.time = a.getClip().duration * Math.min(0.999, st.wakeT || 0); a.setEffectiveTimeScale(0); }
+      this.mixer.update(dt);
+      return;
+    }
     const actName = st.action ? clipFor(st) : null;
     if (actName) {
       const a = this._play(actName, 0.1, true);

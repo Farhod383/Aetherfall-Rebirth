@@ -49,7 +49,8 @@ export class UI {
       <div class="sub">QAYTA TUG\'ILISH</div>
       <div class="menu">
         ${has ? '<button class="btn primary" data-a="continue">Davom etish</button>' : ''}
-        <button class="btn ${has ? '' : 'primary'}" data-a="new">Yangi qahramon</button>
+        <button class="btn ${has ? '' : 'primary'}" data-a="new">Yangi o'yin — Prolog</button>
+        <button class="btn small" data-a="quick">Prologsiz boshlash</button>
         <button class="btn" data-a="controls">Boshqaruv</button>
         ${has ? '<button class="btn danger small" data-a="delete">Saqlanganni o\'chirish</button>' : ''}
       </div>
@@ -63,7 +64,8 @@ export class UI {
       this.game.audio.init();
       this.game.audio.play('click');
       if (a === 'continue') { this.title.remove(); this.game.continueGame(); }
-      if (a === 'new') { this.title.classList.add('hidden'); this.creation.show(); }
+      if (a === 'new') { if (has && !confirm('Yangi o\'yin saqlangan qahramonni almashtiradi. Davom etilsinmi?')) return; this.title.classList.add('hidden'); this.game.prologue.start(); }
+      if (a === 'quick') { this.title.classList.add('hidden'); this.creation.show(); }
       if (a === 'controls') this.panels.open('settings', { controlsOnly: true });
       if (a === 'delete' && confirm('Saqlangan qahramon o\'chirilsinmi? Buni qaytarib bo\'lmaydi.')) { SaveSystem.deleteSave(); this.title.remove(); this.showTitle(); }
     });
@@ -76,6 +78,7 @@ export class UI {
     this.hud.show();
     this.chat.show();
     const p = this.game.player;
+    if (this.game.inPrologue()) { this.hud.lockHint(true); this.onQuestsChanged(); return; }
     this.chat.system(`Nurobodga xush kelibsiz, ${p.name} (${p.cls.name})!`, 'quest');
     if (isNew) {
       this.chat.system('Maslahat: kamerani boshqarish uchun dunyoga bosing. Favvora yonidagi Oqsoqol Marjona (sariq !) bilan E tugmasi orqali gaplashing.');

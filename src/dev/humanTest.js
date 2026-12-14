@@ -15,17 +15,19 @@ await Assets.loadAll();
 const env = Assets.texture('sky', 'hdr'); if (env) { const pm = new THREE.PMREMGenerator(r); scene.environment = pm.fromEquirectangular(env).texture; scene.environmentIntensity = 0.6; }
 const list = (q.get('bodies') || 'knight,rogue,barbarian,mage,rogue_hooded,peasant_m,peasant_f').split(',');
 const weapons = (q.get('weapons') || 'sword,bow,greatsword,staff,dagger,shield,gun').split(',');
+const looks = q.get('looks') ? JSON.parse(q.get('looks')) : null;
 const chars = list.map((b, i) => {
-  const c = new HumanCharacter({ body: b, weapon: weapons[i % weapons.length] === 'shield' ? 'sword' : weapons[i % weapons.length] });
+  const c = new HumanCharacter({ body: b, ...(looks ? looks[i] : {}), weapon: weapons[i % weapons.length] === 'shield' ? 'sword' : weapons[i % weapons.length] });
   if (weapons[i % weapons.length] === 'shield') c.setOffhand(true);
-  c.root.position.set((i - (list.length - 1) / 2) * 1.1, 0, 0);
+  c.root.position.set((i - (list.length - 1) / 2) * Number(q.get('gap') || 1.1), 0, 0);
   c.root.rotation.y = Number(q.get('rot') || 0.35);
   scene.add(c.root);
   return c;
 });
 const st = JSON.parse(q.get('st') || '{"speed":0,"grounded":true,"combat":true}');
 const zoom = Number(q.get('zoom') || 1);
-cam.position.set(0, 1.25, (2.2 + list.length * 1.1) / zoom); cam.lookAt(0, 1.0, 0);
+const camY = Number(q.get('cy') || 1.25);
+cam.position.set(0, camY, (2.2 + list.length * 1.1) / zoom); cam.lookAt(0, camY - 0.25, 0);
 const t0 = Number(q.get('t') || 0.8);
 const pre = q.get('pre') ? JSON.parse(q.get('pre')) : null;
 for (const c of chars) {

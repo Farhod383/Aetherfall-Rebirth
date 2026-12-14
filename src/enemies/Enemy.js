@@ -52,6 +52,7 @@ export class Enemy {
     let best = null, bd = maxD;
     for (const a of this.actors()) {
       if (a.dead || a.buffs?.some((b) => b.stealth)) continue;
+      if (a === this.game.player && this.game.forest?.peaceful && !this.tutorial) continue;
       const d = Math.hypot(a.pos.x - this.pos.x, a.pos.z - this.pos.z);
       if (d < bd) { bd = d; best = a; }
     }
