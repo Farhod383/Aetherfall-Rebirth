@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { applyFace, setFace } from './faceMorph.js';
+import { applyFace, setFace, faceMasks } from './faceMorph.js';
+import { patchFaceSkin, eyeMaterial } from './skinShader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { Assets } from '../assets/AssetManager.js';
 import { BODY_PRESETS } from '../assets/humans.js';
@@ -86,39 +87,66 @@ export class HumanCharacter {
     if (o.showHelmet != null && preset.hood != null) this.o.hood = preset.hood && o.showHelmet;
     const g = this.o.gender === 'f' ? 'female' : 'male';
     this.root = new THREE.Group();
-    const outfit = Assets.clone(`human:outfit_${g}_${this.o.outfit}`) || Assets.clone(`human:outfit_${g}_ranger`);
+    // modular clothing: top (torso + arms), legs, feet and accessories can each come from a
+    // different outfit of the same gender; the CC0 outfits share one skeleton
+    const W0 = this.o.wear || {};
+    const wear = this.wear = {
+      top: W0.top || this.o.outfit || 'ranger', legs: W0.legs || W0.top || this.o.outfit || 'ranger', feet: W0.feet || W0.top || this.o.outfit || 'ranger',
+      topAlt: W0.topAlt ?? !!this.o.alt, legsAlt: W0.legsAlt ?? W0.topAlt ?? !!this.o.alt, feetAlt: W0.feetAlt ?? W0.topAlt ?? !!this.o.alt,
+      pauldron: W0.pauldron ?? null, bracers: W0.bracers ?? null, belt: W0.belt ?? null, dye: W0.dye || null,
+    };
+    const outfit = Assets.clone(`human:outfit_${g}_${wear.top}`) || Assets.clone(`human:outfit_${g}_ranger`);
     this.model = outfit.root;
     this.root.add(this.model);
     this.bones = {};
     this.model.traverse((n) => { if (n.isBone) this.bones[n.name] = n; });
+    const slotOf = (name) => /_Legs/.test(name) ? 'legs' : /_Feet/.test(name) ? 'feet' : /Pauldron/.test(name) ? 'pauldron' : /Bracer/.test(name) ? 'bracers' : /Belt/.test(name) ? 'belt' : /Hood/.test(name) ? 'hood' : 'top';
+    const want = { pauldron: wear.pauldron ?? wear.top === 'ranger', bracers: wear.bracers ?? wear.top === 'ranger', belt: wear.belt ?? wear.top === 'ranger', hood: !!this.o.hood };
+    const have = new Set();
+    this.model.traverse((n) => {
+      if (!n.isSkinnedMesh) return;
+      const sl = slotOf(n.name);
+      n.userData.slot = sl;
+      if ((sl === 'legs' || sl === 'feet') && wear[sl] !== wear.top) n.visible = false;
+      else if (sl in want) { n.visible = want[sl]; if (want[sl]) have.add(sl); }
+    });
+    for (const sl of ['legs', 'feet']) if (wear[sl] !== wear.top) this._attachPart(`outfit_${g}_${wear[sl]}`, (n) => slotOf(n.name) === sl).forEach((m) => (m.userData.slot = sl));
+    for (const sl of ['pauldron', 'bracers', 'belt', 'hood']) if (want[sl] && !have.has(sl)) this._attachPart(`outfit_${g}_ranger`, (n) => slotOf(n.name) === sl).forEach((m) => (m.userData.slot = sl));
     // attach head, hair, beard and brows to the outfit's skeleton
     const parts = ['head_' + this.o.gender];
     if (this.o.hair && !this.o.hood) parts.push('hair_' + this.o.hair);
     if (this.o.beard) parts.push('hair_beard');
     parts.push(this.o.gender === 'f' ? 'hair_eyebrows_female' : 'hair_eyebrows_regular');
     this.headMeshes = [];
-    for (const p of parts) this.headMeshes.push(...this._attachPart(p));
+    for (const p of parts) { const ms = this._attachPart(p); if (/eyebrows/.test(p)) ms.forEach((m) => (m.userData.brow = true)); this.headMeshes.push(...ms); }
     this.faceOn = applyFace(this.headMeshes, this.o.face, this.o.gender);
     // materials: clone, apply variants, prepare for flashes
     this.mats = [];
-    const alt = this.o.alt ? Assets.texture('htex', this.o.outfit === 'peasant' ? 'peasant_alt' : 'ranger_alt') : null;
+    const altFor = (mn, slot) => {
+      const on = slot === 'legs' ? wear.legsAlt : slot === 'feet' ? wear.feetAlt : wear.topAlt;
+      return on ? Assets.texture('htex', /Peasant/.test(mn) ? 'peasant_alt' : 'ranger_alt') : null;
+    };
     const skin = Assets.texture('htex', `skin_${this.o.gender}${this.o.skin === 'light' ? '' : '_dark'}`);
     this.model.traverse((n) => {
       if (!n.isMesh) return;
       const mn = n.material.name || '';
       n.material = /Ranger|Peasant|Superhero|Regular/.test(mn) ? toPhysical(n.material, /Superhero|Regular/.test(mn) ? 'skin' : 'cloth') : n.material.clone();
-      if (/Hood/i.test(n.name)) n.visible = !!this.o.hood;
+      const alt = altFor(mn, n.userData.slot);
       if (alt && /Ranger|Peasant/.test(mn)) n.material.map = alt;
       if (this.o.tint && /Ranger|Peasant/.test(mn)) n.material.color.set(this.o.tint);
+      if (wear.dye && /Ranger|Peasant/.test(mn)) n.material.color.set(wear.dye);
       if (skin && /Superhero/.test(mn)) { n.material.map = skin; if (this.o.skinTint) n.material.color.set(this.o.skinTint); }
       if (/Hair/.test(mn)) n.material.color.set(this.o.hairColor || (this.o.gender === 'f' ? '#6a4426' : '#3a2616'));
+      if (/Eye/.test(mn) && !this.o.stone) n.material = eyeMaterial(n.material);
       if (/Hair|Eye/.test(mn)) { n.material.alphaTest = 0.35; n.castShadow = !/Eye/.test(mn); }
+      // brows and lashes read a shade darker than the hair, as on real faces
+      if (/Hair/.test(mn) && n.userData.brow) n.material.color.multiplyScalar(0.62);
+      if (/Superhero/.test(mn) && !this.o.stone && !this.o.noFaceDetail && faceMasks(this.headMeshes, this.o.gender)) patchFaceSkin(n.material, { male: this.o.gender !== 'f' && !this.o.beard, stubble: this.o.stubble ?? 0.7, debug: !!this.o.faceDebug });
       n.material.envMapIntensity = 0.8;
       if (this.o.stone) { n.material.map = null; n.material.color.set(this.o.tint || '#8a857a'); n.material.roughness = 0.95; }
       if (this.o.glow) { n.material.emissive = new THREE.Color(this.o.glow); n.material.emissiveIntensity = 0.6; }
       n.material.userData.baseEmissive = n.material.emissive.getHex();
       n.material.userData.baseEI = n.material.emissiveIntensity;
-      n.frustumCulled = false;
       n.castShadow = true; n.receiveShadow = true;
       this.mats.push(n.material);
     });
@@ -132,6 +160,15 @@ export class HumanCharacter {
     this.model.scale.x *= bs; this.model.scale.z *= bs;
     this.root.scale.setScalar(this.o.scale);
     this.height = TARGET_HEIGHT * this.o.scale * hs;
+    // frustum culling with one generous sphere per character (covers lying, jumping and
+    // swinging poses) instead of drawing every character even when off-screen
+    this.root.updateMatrixWorld(true);
+    const bodySphere = new THREE.Sphere(new THREE.Vector3(0, this.height * 0.5, 0), this.height * 0.95);
+    this.model.traverse((n) => {
+      if (!n.isSkinnedMesh) return;
+      n.boundingSphere = bodySphere.clone().applyMatrix4(n.matrixWorld.clone().invert());
+      n.frustumCulled = true;
+    });
     this.handR = this.bones.hand_r || this.model;
     this.handL = this.bones.hand_l || this.model;
     this._computeBackSlot();
@@ -145,11 +182,11 @@ export class HumanCharacter {
     this._play('Idle_Loop', 0);
     this.mixer.update(Math.random() * 3);
   }
-  _attachPart(key) {
+  _attachPart(key, filter) {
     const c = Assets.clone('human:' + key);
-    if (!c) return;
+    if (!c) return [];
     const meshes = [];
-    c.root.traverse((n) => { if (n.isSkinnedMesh) meshes.push(n); });
+    c.root.traverse((n) => { if (n.isSkinnedMesh && (!filter || filter(n))) meshes.push(n); });
     for (const m of meshes) {
       const bones = m.skeleton.bones.map((b) => this.bones[b.name] || b);
       const sk = new THREE.Skeleton(bones, m.skeleton.boneInverses);
@@ -227,6 +264,14 @@ export class HumanCharacter {
       if (metal && /Gold/.test(mn)) { m.material.metalness = 0.95; m.material.roughness = 0.3; m.material.color.setRGB(0.95, 0.72, 0.3); }
       if (/Wood/.test(mn)) m.material.roughness = 0.75;
       if (W.tint) m.material.color.multiply(new THREE.Color(W.tint));
+      // weapon finish chosen by the player (character creator)
+      const fin = this.o.weaponFinish;
+      if (metal && fin && /Steel|Red|Gold/.test(mn)) {
+        if (fin === 'gold') { m.material.color.setRGB(0.95, 0.72, 0.3); m.material.metalness = 0.95; m.material.roughness = 0.28; }
+        else if (fin === 'dark') { m.material.color.setRGB(0.16, 0.16, 0.19); m.material.metalness = 0.85; m.material.roughness = 0.38; }
+        else if (fin === 'bronze') { m.material.color.setRGB(0.62, 0.38, 0.2); m.material.metalness = 0.9; m.material.roughness = 0.34; }
+        else if (fin === 'silver') { m.material.color.setRGB(0.92, 0.93, 0.96); m.material.metalness = 0.95; m.material.roughness = 0.18; }
+      }
       if (W.glow || (rarityColor && rarityColor !== '#d0d0d0')) { m.material.emissive = new THREE.Color(rarityColor || 0x7fe0ff); m.material.emissiveIntensity = W.glow ? 0.45 : 0.15; }
     });
     hand.add(grip);

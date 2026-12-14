@@ -15,12 +15,15 @@ export const SKIN_TONES = [
   { skin: 'dark', tint: '#ffffff', sw: '#b88566' }, { skin: 'dark', tint: '#d9ae8e', sw: '#946447' }, { skin: 'dark', tint: '#a9806a', sw: '#6e4a36' },
 ];
 const rnd = (a, b) => a + Math.random() * (b - a);
+const DYES = ['#c9c2b4', '#8b2f2a', '#2f4a7a', '#3e5a34', '#5b3a6e', '#3a3a40', '#a8823c'];
+const getK = (o, k) => k.split('.').reduce((a, p) => a?.[p], o);
+const setK = (o, k, v) => { const ps = k.split('.'); const last = ps.pop(); ps.reduce((a, p) => a[p], o)[last] = v; };
 
 export class CharacterCreation {
   constructor(ui) {
     this.ui = ui;
     this.game = ui.game;
-    this.state = { name: '', gender: 'male', classId: 'swordsman', body: 'knight', showHelmet: 'on', alt: 'off', hair: 'default', hairColor: '#3a2616', beard: 'default', tone: 3, heightScale: 1, build: 1, face: Object.fromEntries(FACE_KEYS.map((k) => [k, 0])) };
+    this.state = { name: '', gender: 'male', classId: 'swordsman', body: 'knight', showHelmet: 'on', alt: 'off', hair: 'default', hairColor: '#3a2616', beard: 'default', tone: 3, heightScale: 1, build: 1, finish: 'steel', wear: { top: 'ranger', legs: 'ranger', feet: 'ranger', topAlt: 'off', legsAlt: 'off', feetAlt: 'off', pauldron: 'on', bracers: 'on', belt: 'on', dye: 'none' }, face: Object.fromEntries(FACE_KEYS.map((k) => [k, 0])) };
     this.bodyTouched = false;
     this.prologue = false;
   }
@@ -29,7 +32,7 @@ export class CharacterCreation {
   show(opts = {}) {
     this.prologue = !!opts.prologue;
     if (opts.classId) this.state.classId = opts.classId;
-    if (opts.body) { this.state.body = opts.body; this.bodyTouched = true; }
+    if (opts.body) { this.state.body = opts.body; this.bodyTouched = true; this._wearFromBody(); }
     if (!this.root) this._build();
     this.root.classList.toggle('prologue', this.prologue);
     this.root.querySelector('h2.ttl').textContent = this.prologue ? 'YANGI QIYOFA' : 'QAHRAMON YARATISH';
@@ -73,8 +76,20 @@ export class CharacterCreation {
           <div class="ctab hidden" data-tab="wear">
             <label class="f">Boshlang'ich kiyim</label>
             <div class="seg wrap" data-k="body"></div>
-            <label class="f">Kiyim rangi</label>
-            <div class="seg" data-k="alt"><button data-v="off">Asosiy</button><button data-v="on">Ikkinchi</button></div>
+            <label class="f">Ustki kiyim (ko'ylak va yenglar)</label>
+            <div class="seg" data-k="wear.top"><button data-v="ranger">Sayyoh</button><button data-v="peasant">Oddiy</button></div>
+            <div class="seg" data-k="wear.topAlt"><button data-v="off">1-rang</button><button data-v="on">2-rang</button></div>
+            <label class="f">Shim</label>
+            <div class="seg" data-k="wear.legs"><button data-v="ranger">Sayyoh</button><button data-v="peasant">Oddiy</button></div>
+            <div class="seg" data-k="wear.legsAlt"><button data-v="off">1-rang</button><button data-v="on">2-rang</button></div>
+            <label class="f">Poyabzal</label>
+            <div class="seg" data-k="wear.feet"><button data-v="ranger">Etik</button><button data-v="peasant">Oddiy</button></div>
+            <label class="f">Aksessuarlar</label>
+            <div class="seg wrap"><button class="tg" data-tg="pauldron">Yelka zirhi</button><button class="tg" data-tg="bracers">Bilakuzuk</button><button class="tg" data-tg="belt">Kamarlar</button></div>
+            <label class="f">Bo'yoq</label>
+            <div class="swatches" data-k="wear.dye"><div class="swatch none" data-v="none" title="Asl rang"></div>${DYES.map((d) => `<div class="swatch" data-v="${d}" style="background:${d}"></div>`).join('')}</div>
+            <label class="f">Qurol bezagi</label>
+            <div class="seg wrap" data-k="finish"><button data-v="steel">Po'lat</button><button data-v="silver">Kumush</button><button data-v="gold">Oltin</button><button data-v="bronze">Bronza</button><button data-v="dark">Qora</button></div>
             <label class="f">Kapyushon</label>
             <div class="seg" data-k="showHelmet"><button data-v="on">Kiyish</button><button data-v="off">Yechish</button></div>
             <div class="cglb"><label class="f">O'z modelingiz (.glb)</label>
@@ -102,12 +117,13 @@ export class CharacterCreation {
       const grp = t.closest('[data-k]');
       if (grp && t.dataset.v !== undefined) {
         const k = grp.dataset.k;
-        s[k] = k === 'tone' ? Number(t.dataset.v) : t.dataset.v;
-        if (k === 'body') this.bodyTouched = true;
-        if (k === 'gender') { s.body = this.bodyTouched && BODY_PRESETS[s.body]?.gender === (s.gender === 'female' ? 'f' : 'm') ? s.body : defaultLook(s.classId, s.gender).body; s.hair = 'default'; }
+        setK(s, k, k === 'tone' ? Number(t.dataset.v) : t.dataset.v);
+        if (k === 'body') { this.bodyTouched = true; this._wearFromBody(); }
+        if (k === 'gender') { s.body = this.bodyTouched && BODY_PRESETS[s.body]?.gender === (s.gender === 'female' ? 'f' : 'm') ? s.body : defaultLook(s.classId, s.gender).body; s.hair = 'default'; this._wearFromBody(); }
         this.game.audio.play('click');
         this._update();
       }
+      if (t.dataset.tg) { s.wear[t.dataset.tg] = s.wear[t.dataset.tg] === 'on' ? 'off' : 'on'; this.game.audio.play('click'); this._update(); }
       if (t.dataset.t) {
         this.root.querySelectorAll('.ctabs button').forEach((b) => b.classList.toggle('on', b === t));
         this.root.querySelectorAll('.ctab').forEach((c) => c.classList.toggle('hidden', c.dataset.tab !== t.dataset.t));
@@ -116,7 +132,7 @@ export class CharacterCreation {
       }
       if (t.dataset.cam) this.game.previewCam = t.dataset.cam;
       const card = t.closest('.class-card');
-      if (card) { s.classId = card.dataset.c; if (!this.bodyTouched) s.body = defaultLook(s.classId, s.gender).body; this.game.audio.play('click'); this._update(); }
+      if (card) { s.classId = card.dataset.c; if (!this.bodyTouched) { s.body = defaultLook(s.classId, s.gender).body; this._wearFromBody(); } this.game.audio.play('click'); this._update(); }
       if (t.dataset.a === 'upload') this.root.querySelector('.glbfile').click();
       if (t.dataset.a === 'rand') { s.name = NAME_POOL[Math.floor(Math.random() * NAME_POOL.length)]; input.value = s.name; }
       if (t.dataset.a === 'randlook') this._randomLook();
@@ -156,6 +172,13 @@ export class CharacterCreation {
     window.addEventListener('pointermove', (e) => { if (drag == null) return; this.game.previewYaw = (this.game.previewYaw || 0) + (e.clientX - drag) * 0.01; drag = e.clientX; });
     canvas.addEventListener('wheel', (e) => { if (this.root.classList.contains('hidden')) return; this.game.previewZoom = Math.min(1.6, Math.max(0.55, (this.game.previewZoom || 1) * (e.deltaY > 0 ? 1.08 : 0.92))); }, { passive: true });
   }
+  // a body preset sets every clothing slot; the player can then change slots one by one
+  _wearFromBody() {
+    const p = BODY_PRESETS[this.state.body];
+    if (!p) return;
+    const o = p.outfit || 'ranger', a = p.alt ? 'on' : 'off', acc = o === 'ranger' ? 'on' : 'off';
+    Object.assign(this.state.wear, { top: o, legs: o, feet: o, topAlt: a, legsAlt: a, feetAlt: a, pauldron: acc, bracers: acc, belt: acc });
+  }
   _randomLook() {
     const s = this.state;
     for (const k of FACE_KEYS) s.face[k] = Math.round(rnd(-0.7, 0.7) * 100) / 100;
@@ -183,7 +206,9 @@ export class CharacterCreation {
     const tone = SKIN_TONES[s.tone] || SKIN_TONES[3];
     const L = { body: s.body, showHelmet: s.showHelmet === 'on', hairColor: s.hairColor, skin: tone.skin, skinTint: tone.tint, heightScale: s.heightScale, build: s.build, face: { ...s.face } };
     if (live) L.face._live = true;
-    if (s.alt === 'on') L.alt = true;
+    const w = s.wear;
+    if (BODY_PRESETS[s.body]) L.wear = { top: w.top, legs: w.legs, feet: w.feet, topAlt: w.topAlt === 'on', legsAlt: w.legsAlt === 'on', feetAlt: w.feetAlt === 'on', pauldron: w.pauldron === 'on', bracers: w.bracers === 'on', belt: w.belt === 'on', dye: w.dye === 'none' ? null : w.dye };
+    if (s.finish !== 'steel') L.weaponFinish = s.finish;
     if (s.hair !== 'default') L.hair = s.hair;
     if (s.beard !== 'default') L.beard = s.beard === 'on';
     return L;
@@ -199,7 +224,8 @@ export class CharacterCreation {
     this.root.querySelector('[data-k=hair]').innerHTML = `<button data-v="default">Kiyimga mos</button>` + HAIRSTYLES[g].map((h) => `<button data-v="${h}">${HAIR_NAMES[h]}</button>`).join('');
     this.root.querySelector('.beardrow').style.display = g === 'm' ? '' : 'none';
     this.root.querySelector('.cglb').style.display = this.prologue ? 'none' : '';
-    this.root.querySelectorAll('[data-k]').forEach((grp) => grp.querySelectorAll('[data-v]').forEach((b) => b.classList.toggle('on', String(s[grp.dataset.k]) === b.dataset.v)));
+    this.root.querySelectorAll('[data-k]').forEach((grp) => grp.querySelectorAll('[data-v]').forEach((b) => b.classList.toggle('on', String(getK(s, grp.dataset.k)) === b.dataset.v)));
+    this.root.querySelectorAll('[data-tg]').forEach((b) => b.classList.toggle('on', s.wear[b.dataset.tg] === 'on'));
     this.root.querySelectorAll('.class-card').forEach((b) => b.classList.toggle('on', b.dataset.c === s.classId));
     this._syncSliders();
     const max = { hp: 230, atk: 26, def: 16, crit: 0.18, spd: 7.9 };

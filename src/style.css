@@ -507,3 +507,5 @@ h3 { font-family: var(--font-title); color: var(--gold); margin: 12px 0 6px; fon
 .eyelids i { position: absolute; left: -5%; right: -5%; height: 52%; background: #000; transition: transform 1.2s ease; }
 .eyelids i.t { top: 0; border-radius: 0 0 50% 50% / 0 0 40% 40%; }
 .eyelids i.b { bottom: 0; border-radius: 50% 50% 0 0 / 40% 40% 0 0; }
+#creation .swatch.none { background: repeating-linear-gradient(45deg, #444 0 4px, #222 4px 8px); }
+#creation .seg .tg.on { background: rgba(227,192,106,.22); border-color: var(--gold); color: #fff; }

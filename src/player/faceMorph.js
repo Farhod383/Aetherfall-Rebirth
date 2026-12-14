@@ -13,21 +13,45 @@ export const FACE_NAMES = { width: 'Yuz kengligi', jaw: 'Jag\'', length: 'Yuz uz
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const landmarkCache = new Map();
 
-function bindPositions(mesh) {
+// The packed assets bake their dequantisation into the inverse bind matrices, so a
+// vertex's real position only exists after skinning. Everything here works in the
+// skinned rest pose (model space): per vertex, X = matrixWorld * bindMatrixInverse *
+// sum(w_j * bone_j * boneInverse_j) * bindMatrix.
+function restXforms(mesh) {
+  mesh.updateMatrixWorld(true);
+  const sk = mesh.skeleton; sk.bones.forEach((b) => b.updateMatrixWorld(true));
+  const boneM = sk.bones.map((b, j) => new THREE.Matrix4().multiplyMatrices(b.matrixWorld, sk.boneInverses[j]));
+  const si = mesh.geometry.attributes.skinIndex, sw = mesh.geometry.attributes.skinWeight;
+  const pre = new THREE.Matrix4().multiplyMatrices(mesh.matrixWorld, mesh.bindMatrixInverse);
+  const n = mesh.geometry.attributes.position.count, out = new Array(n);
+  const acc = new THREE.Matrix4(), tmp = new THREE.Matrix4();
+  for (let i = 0; i < n; i++) {
+    acc.makeScale(0, 0, 0); acc.elements[15] = 0;
+    for (let c = 0; c < 4; c++) {
+      const w = sw.getComponent(i, c); if (!w) continue;
+      tmp.copy(boneM[si.getComponent(i, c)]);
+      for (let e = 0; e < 16; e++) acc.elements[e] += tmp.elements[e] * w;
+    }
+    out[i] = new THREE.Matrix4().multiplyMatrices(pre, acc).multiply(mesh.bindMatrix);
+  }
+  return out;
+}
+function bindPositions(mesh, X = restXforms(mesh)) {
   const pos = mesh.geometry.attributes.position, out = new Float32Array(pos.count * 3), v = new THREE.Vector3();
   for (let i = 0; i < pos.count; i++) {
-    v.set(pos.getX(i), pos.getY(i), pos.getZ(i)).applyMatrix4(mesh.bindMatrix);
+    v.set(pos.getX(i), pos.getY(i), pos.getZ(i)).applyMatrix4(X[i]);
     out[i * 3] = v.x; out[i * 3 + 1] = v.y; out[i * 3 + 2] = v.z;
   }
   return out;
 }
 
-function landmarks(meshes, key) {
+export function landmarks(meshes, key) {
   if (landmarkCache.has(key)) return landmarkCache.get(key);
   const skin = meshes.find((m) => /Superhero/.test(m.material.name || ''));
   const eyes = meshes.find((m) => /Eye/.test(m.material.name || ''));
   if (!skin || !eyes) return null;
   const S = bindPositions(skin), E = bindPositions(eyes);
+
   const cen = (A) => { const c = new THREE.Vector3(); for (let i = 0; i < A.length; i += 3) c.x += A[i], c.y += A[i + 1], c.z += A[i + 2]; return c.multiplyScalar(3 / A.length); };
   const hc = cen(S), ec = cen(E);
   const up = new THREE.Vector3(0, 1, 0);
@@ -102,20 +126,21 @@ export function applyFace(meshes, face, key) {
   if (!face || (!face._live && !FACE_KEYS.some((k) => face[k]))) return false;
   const lm = landmarks(meshes, key);
   if (!lm) return false;
-  const P = new THREE.Vector3(), D = new THREE.Vector3();
+  const P = new THREE.Vector3(), D = new THREE.Vector3(), L3 = new THREE.Matrix3();
   for (const m of meshes) {
+    const X = restXforms(m);
     const geo = m.geometry.clone();
     const pos = geo.attributes.position;
     const fp = new THREE.Float32BufferAttribute(pos.count * 3, 3);
     for (let i = 0; i < pos.count; i++) fp.setXYZ(i, pos.getX(i), pos.getY(i), pos.getZ(i));
     geo.setAttribute('position', fp);
-    const inv = new THREE.Matrix3().setFromMatrix4(m.bindMatrix).invert();
+    const invs = X.map((x) => new THREE.Matrix3().setFromMatrix4(x).invert());
     const targets = [];
     for (const t of FACE_KEYS) {
       const arr = new Float32Array(pos.count * 3);
       for (let i = 0; i < pos.count; i++) {
-        P.set(fp.getX(i), fp.getY(i), fp.getZ(i)).applyMatrix4(m.bindMatrix);
-        field(t, P, lm, D).applyMatrix3(inv);
+        P.set(fp.getX(i), fp.getY(i), fp.getZ(i)).applyMatrix4(X[i]);
+        field(t, P, lm, D).applyMatrix3(invs[i]);
         arr[i * 3] = D.x; arr[i * 3 + 1] = D.y; arr[i * 3 + 2] = D.z;
       }
       targets.push(new THREE.Float32BufferAttribute(arr, 3));
@@ -131,4 +156,33 @@ export function applyFace(meshes, face, key) {
 // live slider updates on an already-morphed head
 export function setFace(meshes, face) {
   for (const m of meshes) if (m.morphTargetInfluences) FACE_KEYS.forEach((t, i) => { m.morphTargetInfluences[i] = Math.max(-1, Math.min(1, face[t] || 0)); });
+}
+
+// per-vertex masks for the skin detail shader (skinShader.js): x beard shadow,
+// y lips, z cheeks, w eye sockets. Stored on the geometry (shared by clones).
+export function faceMasks(meshes, key) {
+  const skin = meshes.find((m) => /Superhero/.test(m.material.name || ''));
+  if (!skin) return null;
+  if (skin.geometry.attributes.aFace) return skin;
+  const lm = landmarks(meshes, key);
+  if (!lm) return null;
+  const P = bindPositions(skin), n = P.length / 3, a = new Float32Array(n * 4);
+  const { ec, up, fwd, side, k } = lm, d = new THREE.Vector3(), q = new THREE.Vector3();
+  for (let i = 0; i < n; i++) {
+    q.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]);
+    d.subVectors(q, ec);
+    const u = d.dot(up), f = d.dot(fwd), s = d.dot(side);
+    const neck = sm(lm.chinU - 0.03 * k, lm.chinU + 0.004 * k, u);
+    const front = sm(lm.noseF - 0.085 * k, lm.noseF - 0.045 * k, f);
+    const lip = (1 - sm(0.55, 1.1, Math.hypot((u - lm.mouthU) / (0.0105 * k), s / (0.026 * k)))) * sm(lm.mouthF - 0.02 * k, lm.mouthF - 0.004 * k, f);
+    const top = Math.abs(s) < 0.02 * k ? lm.noseU - 0.006 * k : lm.mouthU + 0.006 * k + (Math.abs(s) - 0.02 * k) * 0.55;
+    let jaw = neck * (1 - sm(top - 0.008 * k, top + 0.004 * k, u)) * sm(lm.noseF - 0.11 * k, lm.noseF - 0.065 * k, f);
+    jaw *= (1 - lip) * (1 - (1 - sm(0, 0.016 * k, Math.abs(u - lm.noseU))) * (1 - sm(0, 0.012 * k, Math.abs(s))));
+    let ch = 0;
+    for (const sx of [1, -1]) ch += 1 - sm(0, 0.02 * k, Math.hypot(u - (lm.noseU + 0.012 * k), s - sx * 0.036 * k));
+    const sock = Math.min(1, (1 - sm(lm.re * 0.95, lm.re * 1.75, q.distanceTo(lm.L))) + (1 - sm(lm.re * 0.95, lm.re * 1.75, q.distanceTo(lm.R))));
+    a[i * 4] = jaw; a[i * 4 + 1] = lip; a[i * 4 + 2] = Math.min(1, ch) * front; a[i * 4 + 3] = sock;
+  }
+  skin.geometry.setAttribute('aFace', new THREE.Float32BufferAttribute(a, 4));
+  return skin;
 }
