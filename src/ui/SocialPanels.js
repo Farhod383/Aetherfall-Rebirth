@@ -36,14 +36,14 @@ export function installSocialPanels(Panels, TITLES) {
     }
     const d = gs.d;
     const tab = (this.gtab ||= 'info');
-    const tabs = [['info', '🏰 Umumiy'], ['members', '👥 A\'zolar'], ['chat', '💬 Chat'], ['quests', '📜 Questlar'], ['wh', '📦 Ombor'], ['rank', '🏆 Reyting'], ['terr', '🗺️ Hududlar']];
+    const tabs = [['info', '🏰 Umumiy'], ['members', '👥 A\'zolar'], ['invite', '✉️ Taklif'], ['chat', '💬 Chat'], ['quests', '📜 Questlar'], ['wh', '📦 Ombor'], ['rank', '🏆 Reyting'], ['terr', '🗺️ Hududlar']];
     let html = '';
     if (tab === 'info') {
       const xpN = gs.xpNeeded(), b = gs.bonus();
       html = `<div style="display:flex;gap:16px;align-items:center"><div class="gemb big" style="background:${d.color}">${d.emblem}</div>
         <div><div style="font-family:var(--font-title);font-size:24px;color:var(--gold)">${esc(d.name)}</div><div class="muted">Gildiya Lv ${d.level} · ${d.members.length} a'zo · Obro' ${d.rep.toLocaleString()} · G'alabalar ${d.wins}</div>
         <div class="bar" style="margin-top:6px;width:320px"><i style="width:${(d.xp / xpN) * 100}%"></i><span>${d.xp} / ${xpN} gildiya XP</span></div></div></div>
-        <div class="gq" style="margin-top:12px"><div><b>📯 Butun gildiyani chaqirish</b><div class="muted">Onlayn a'zolar (maks. 8) siz va jamoangiz bilan topshiriqqa boradi. Chaqirilmasa, har kim o'z ishi bilan shaharda yuradi.</div></div>
+        <div class="gq" style="margin-top:12px"><div><b>📯 Butun gildiyani chaqirish</b><div class="muted">Gildiya ustasi chaqirsa, gildiyaning HAMMA a'zosi (${d.members.filter((m) => m.kind === 'ai').length} kishi, oflayn bo'lganlari ham) kirib, siz bilan topshiriqqa boradi. Chaqirilmasa, har kim o'z ishi bilan shaharda yuradi.</div></div>
           ${gs.summoned.length ? `<button class="btn small" data-a="dismiss">O'z ishlariga qaytarish (${gs.summoned.length})</button>` : `<button class="btn small primary" data-a="summon" ${gs.canSummon() ? '' : 'disabled'}>Hammani chaqirish</button>`}</div>
         <h3>Gildiya bonuslari</h3><div class="muted">+${Math.round(b.xp * 100)}% XP · +${Math.round(b.gold * 100)}% oltin · A'zolar chegarasi: ${10 + d.level * 5}</div>
         <h3>E'lonlar</h3>
@@ -53,6 +53,18 @@ export function installSocialPanels(Panels, TITLES) {
       html = `<div style="display:flex;justify-content:space-between;margin-bottom:8px"><span class="muted">Ranklar: ${RANKS.join(' › ')}</span><button class="btn small" data-a="recruit">+ A'zo yollash</button></div>
         <div class="mlist">${d.members.map((m, i) => `<div class="mrow"><span class="dot ${m.kind === 'player' || m.online ? 'on' : ''}"></span><b>${esc(m.name)}</b><span class="muted">${esc(m.cls)} · Lv ${m.level}${m.kind === 'companion' ? ' · hamroh' : ''}</span><span class="rank r${m.rank}">${RANKS[m.rank]}</span>
           ${m.kind === 'player' ? '' : `<button class="btn tiny" data-up="${i}">▲</button><button class="btn tiny" data-down="${i}">▼</button>${m.kind === 'ai' ? `<button class="btn tiny" data-kick="${i}">✕</button>` : ''}`}</div>`).join('')}</div>`;
+    } else if (tab === 'invite') {
+      const cands = gs.candidates();
+      const row = (c) => { const r = c.guild && d.rivals.find((x) => x.id === c.guild); const pc = Math.round(gs.inviteChance(c) * 100);
+        return `<div class="mrow"><b>${esc(c.name)}</b><span class="muted">${esc(c.cls)} · Lv ${c.level}</span>
+          <span>${r ? `<span class="gemb tiny" style="background:${r.color}">${r.emblem}</span> ${esc(r.name)}` : '<span class="muted">Gildiyasiz</span>'}</span>
+          <span class="muted" style="font-size:11px">Rozilik ehtimoli ~${pc}%</span>
+          ${c.state === 'open' ? `<button class="btn tiny primary" data-inv="${c.id}">Taklif qilish</button>` : `<span class="tag">${c.state === 'pending' ? 'javob kutilmoqda…' : c.state === 'joined' ? '✓ qo\'shildi' : 'rad etdi'}</span>`}</div>`; };
+      const free = cands.filter((c) => !c.guild), other = cands.filter((c) => c.guild);
+      html = `<div class="muted" style="margin-bottom:8px">Gildiyasiz sarguzashtchilarni va boshqa gildiyalar a'zolarini taklif qiling. Boshqa gildiya a'zosi o'z gildiyasidan chiqib sizga o'tishi uchun gildiyangiz darajasi va obro'si yuqori bo'lishi kerak. A'zolar: ${d.members.length} / ${gs.cap()}</div>
+        <div style="display:flex;gap:6px;margin-bottom:10px"><input type="text" class="invname" maxlength="16" placeholder="Ism bo'yicha taklif (masalan: Jasur)" style="flex:1"><button class="btn small" data-a="invname">Taklif yuborish</button><button class="btn small" data-a="invrefresh">↻ Yangi nomzodlar</button></div>
+        <h3 style="margin:6px 0">Gildiyasiz sarguzashtchilar</h3><div class="mlist">${free.map(row).join('')}</div>
+        <h3 style="margin:10px 0 6px">Boshqa gildiyalar a'zolari</h3><div class="mlist">${other.map(row).join('')}</div>`;
     } else if (tab === 'chat') {
       html = `<div class="gchat">${d.chat.slice(-40).map((c) => `<div><b style="color:${c.who === g.player.name ? '#ffe9a8' : c.who === 'Tizim' ? '#ffcf6b' : '#9fd8ff'}">[${esc(c.who)}]</b> ${esc(c.text)}</div>`).join('')}</div>
         <div style="display:flex;gap:6px;margin-top:8px"><input type="text" class="gmsg" maxlength="100" placeholder="Gildiyaga xabar..." style="flex:1"><button class="btn small" data-a="send">Yuborish</button></div>`;
@@ -78,6 +90,9 @@ export function installSocialPanels(Panels, TITLES) {
     q('[data-a=dismiss]')?.addEventListener('click', () => { gs.dismiss(); this.refresh(); });
     q('[data-a=board]')?.addEventListener('click', () => this.open('missions', { tab: 'guild' }));
     q('[data-a=ann]')?.addEventListener('click', () => { const v = q('.ann').value.trim(); if (v) { gs.announce(v); gs.say(g.player.name, '📢 ' + v); this.refresh(); } });
+    this.body.querySelectorAll('[data-inv]').forEach((b) => (b.onclick = () => { const err = gs.invite(b.dataset.inv); if (err) this.ui.toast(err); this.refresh(); }));
+    q('[data-a=invname]')?.addEventListener('click', () => { const v = q('.invname').value.trim().replace(/[^\p{L}\p{N} _-]/gu, ''); if (v.length < 2) { this.ui.toast('Ismni kiriting'); return; } const err = gs.invite(null, v); if (err) this.ui.toast(err); this.refresh(); });
+    q('[data-a=invrefresh]')?.addEventListener('click', () => { gs.candidates(true); this.refresh(); });
     q('[data-a=recruit]')?.addEventListener('click', () => { const err = gs.recruitAi(); if (err) this.ui.toast(err); this.refresh(); });
     const send = () => { const v = q('.gmsg').value.trim(); if (v) { gs.say(g.player.name, v); setTimeout(() => gs.say(d.members.find((m) => m.kind !== 'player' && m.online)?.name || 'Tizim', ['Albatta!', 'Zo\'r fikr!', 'Men ham boraman!', 'Ha-ha, rost!', 'Kelishdik, lider!'][Math.floor(Math.random() * 5)]), 1500); } };
     q('[data-a=send]')?.addEventListener('click', send);

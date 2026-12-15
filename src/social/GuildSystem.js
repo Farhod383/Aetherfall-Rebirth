@@ -85,18 +85,22 @@ export class GuildSystem {
       this.idlers.push({ member: m, person });
     });
   }
-  // ---- the leader calls the whole guild: online members join as AI allies ----
+  // ---- the leader calls the whole guild: EVERY member comes, online or not ----
   canSummon() { return this.d && this.d.members.find((m) => m.kind === 'player')?.rank === 0; }
   summon() {
     const g = this.game;
     if (!this.d) return 'Sizda gildiya yo\'q';
     if (!this.canSummon()) return 'Faqat gildiya ustasi hammani chaqira oladi';
-    if (this.summoned.length) return 'Gildiya allaqachon siz bilan';
+    if (this.summoned.length || this.summonId) return 'Gildiya allaqachon siz bilan';
+    const sid = this.summonId = Date.now();
     if (g.pvp?.active) return 'Kolizey jangi paytida chaqirib bo\'lmaydi';
-    const online = this.d.members.filter((m) => m.kind === 'ai' && m.online).slice(0, 8);
-    if (!online.length) return 'Hozir onlayn a\'zo yo\'q';
+    const online = this.d.members.filter((m) => m.kind === 'ai');
+    if (!online.length) return 'Gildiyada chaqiriladigan a\'zo yo\'q — avval a\'zo qabul qiling';
+    for (const m of online) m.online = true;
     for (const it of this.idlers) { it.person.removed = true; it.person.model.root.visible = false; if (it.person.label) it.person.label.visible = false; }
-    online.forEach((m, i) => {
+    // members arrive in small waves so a big guild does not freeze the frame
+    online.forEach((m, i) => setTimeout(() => {
+      if (!this.summonId || this.summonId !== sid) return;
       const tpl = ROSTER[CLASS_TEMPLATE[m.cls] || 'arslon'];
       const def = { ...tpl, name: m.name, look: memberLook(m, i), lines: MEMBER_LINES, offhand: tpl.offhand, weapon: m.cls === 'Miltiqchi' ? 'gun' : tpl.weapon };
       const c = new Companion(g, 'g_' + i, def, { level: Math.max(1, m.level), slot: 4 + i });
@@ -104,13 +108,15 @@ export class GuildSystem {
       c.guildMember = m;
       this.summoned.push(c);
       if (i < 3) setTimeout(() => this.say(m.name, def.lines.join[i % def.lines.join.length]), 400 + i * 700);
-    });
+      if (i === online.length - 1) g.ui.toast(`Gildiyaning ${this.summoned.length} a'zosi yetib keldi`);
+    }, Math.floor(i / 4) * 450));
     this.say(g.player.name, '📯 Butun gildiya, menga ergashinglar!');
-    g.ui.banner(`${this.d.emblem} GILDIYA YIG'ILDI`, `${this.summoned.length} a'zo siz bilan birga — jamoangiz bilan topshiriqqa boring`);
+    g.ui.banner(`${this.d.emblem} GILDIYA YIG'ILDI`, `${online.length} a'zo chaqiruvga javob berdi — hamma siz bilan boradi`);
     g.audio.play('questAccept');
     return null;
   }
   dismiss() {
+    this.summonId = 0;
     if (!this.summoned.length) return;
     for (const c of this.summoned) c.dispose();
     this.summoned = [];
@@ -151,6 +157,68 @@ export class GuildSystem {
     const m = { name: randomAdventurerName(), rank, kind: 'ai', cls: pick(CLASS_POOL), level: Math.max(1, this.game.player.level + randInt(-3, 2)), online: Math.random() < 0.6 };
     this.d.members.push(m);
     return m;
+  }
+  // ---- invitations: free adventurers and members of other guilds ----
+  cap() { return 10 + this.d.level * 5; }
+  candidates(refresh = false) {
+    const d = this.d, g = this.game;
+    const day = Math.floor(Date.now() / (6 * 3600 * 1000));
+    if (!refresh && d.cands && d.candDay === day) return d.cands;
+    d.candDay = day;
+    const L = g.player.level, list = [];
+    const mk = (guild) => ({ id: 'c' + Math.random().toString(36).slice(2, 8), name: randomAdventurerName(), cls: pick(CLASS_POOL), level: Math.max(1, L + randInt(-3, 3)), guild: guild?.id || null, state: 'open' });
+    for (let i = 0; i < 6; i++) list.push(mk(null));
+    for (const r of d.rivals) if (r.members > 1) for (let i = 0; i < 2; i++) list.push(mk(r));
+    d.cands = list;
+    return list;
+  }
+  inviteChance(c) {
+    if (!c.guild) return 0.8;
+    const r = this.d.rivals.find((x) => x.id === c.guild);
+    if (!r) return 0.5;
+    let p = 0.2 + (this.d.level - r.level) * 0.07 + (this.d.rep > r.rep ? 0.12 : 0) + (this.d.wins || 0) * 0.01;
+    return Math.max(0.05, Math.min(0.65, p));
+  }
+  invite(id, byName = null) {
+    const g = this.game, d = this.d;
+    if (!d) return 'Sizda gildiya yo\'q';
+    if (d.members.find((m) => m.kind === 'player')?.rank > 1) return 'Faqat usta va o\'rinbosar taklif qila oladi';
+    if (d.members.length >= this.cap()) return `A'zolar chegarasi: ${this.cap()} (gildiya darajasini oshiring)`;
+    let c = byName ? { id: 'n' + Date.now(), name: byName, cls: pick(CLASS_POOL), level: Math.max(1, g.player.level + randInt(-2, 2)), guild: null, state: 'open' } : (d.cands || []).find((x) => x.id === id);
+    if (!c || c.state !== 'open') return 'Bu taklif endi mavjud emas';
+    if (d.members.some((m) => m.name === c.name)) return `${c.name} allaqachon gildiyangizda`;
+    c.state = 'pending';
+    const rival = c.guild && d.rivals.find((x) => x.id === c.guild);
+    g.ui.chat.system(`📨 ${c.name}${rival ? ` (${rival.emblem} ${rival.name})` : ''} ga gildiyaga taklif yuborildi...`, 'guild');
+    setTimeout(() => {
+      if (!this.d) return;
+      const ok = Math.random() < this.inviteChance(c);
+      c.state = ok ? 'joined' : 'declined';
+      if (ok) {
+        if (this.d.members.length >= this.cap()) { c.state = 'declined'; g.ui.toast(`${c.name}: joy qolmabdi`); return; }
+        const m = { name: c.name, rank: 4, kind: 'ai', cls: c.cls, level: c.level, online: true, from: rival?.name || null };
+        this.d.members.push(m);
+        if (rival) { rival.members = Math.max(1, rival.members - 1); this.say(c.name, `${rival.name}dan ketdim — endi ${this.d.name} bilanman!`); g.ui.chat.system(`${rival.emblem} ${rival.name} gildiyasi a'zosi ${c.name} sizning gildiyangizga o'tdi`, 'guild'); this.addRep(15); }
+        else { this.say(c.name, 'Taklif uchun rahmat! Gildiyaga qo\'shildim.'); this.addRep(5); }
+        g.ui.questToast('Yangi a\'zo', `${c.name} gildiyaga qo'shildi`);
+        g.audio.play('questAccept');
+        if (this.summoned.length && this.summonId) this._joinSummoned(m);
+      } else {
+        const why = rival ? pick([`${rival.name}ga sodiqman, uzr.`, 'Hozircha o\'z gildiyamni tashlab ketolmayman.', 'Gildiyangiz kuchliroq bo\'lsa, o\'ylab ko\'raman.']) : pick(['Uzr, hozircha yolg\'iz yurmoqchiman.', 'Keyinroq, balki.']);
+        g.ui.chat.system(`✉️ ${c.name}: «${why}»`, 'guild');
+      }
+      g.ui.panels.refresh?.();
+      g.save.save();
+    }, 1500 + Math.random() * 1500);
+    return null;
+  }
+  // a member who joins while the guild is summoned comes straight to the leader
+  _joinSummoned(m) {
+    const g = this.game, i = this.summoned.length;
+    const tpl = ROSTER[CLASS_TEMPLATE[m.cls] || 'arslon'];
+    const def = { ...tpl, name: m.name, look: memberLook(m, i), lines: MEMBER_LINES, weapon: m.cls === 'Miltiqchi' ? 'gun' : tpl.weapon };
+    const c = new Companion(g, 'g_' + i, def, { level: Math.max(1, m.level), slot: 4 + i });
+    c.placeNear(g.player.pos); c.guildMember = m; this.summoned.push(c);
   }
   recruitAi() {
     const cap = 10 + this.d.level * 5;

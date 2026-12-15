@@ -342,8 +342,10 @@ export class Companion {
         // formation behind the leader
         const mode = g.party?.mode;
         if (mode !== 'hold') {
-          const ang = p.yaw + Math.PI + (this.slot - 1.5) * 0.55;
-          const r = 2.6 + (this.slot % 2) * 0.9;
+          // formation behind the leader; big groups (a summoned guild) form rings
+          const ring = Math.floor(this.slot / 8), k = this.slot % 8;
+          const ang = p.yaw + Math.PI + (ring ? (k - 3.5) * 0.4 : (this.slot - 1.5) * 0.55);
+          const r = 2.6 + ring * 1.7 + (this.slot % 2) * 0.9;
           const fx = p.pos.x + Math.sin(ang) * r, fz = p.pos.z + Math.cos(ang) * r;
           const df = Math.hypot(fx - this.pos.x, fz - this.pos.z);
           if (df > 1.2) moveTo = { x: fx, z: fz, stop: 0.6, run: df > 7 };
