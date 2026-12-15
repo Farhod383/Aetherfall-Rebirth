@@ -2,6 +2,10 @@ import { bus } from '../core/EventBus.js';
 import { ENEMIES } from '../data/enemies.js';
 import { AI_GUILDS, randomAdventurerName } from '../data/roster.js';
 import { pick, randInt } from '../core/utils.js';
+import { SPAWNERS, NPCS } from '../data/world.js';
+
+const DUNGEON_GATE = { x: -155, z: -140 };
+const DIRS = ['shimol', 'shimoli-sharq', 'sharq', 'janubi-sharq', 'janub', 'janubi-g\'arb', 'g\'arb', 'shimoli-g\'arb'];
 
 // Repeatable mission board, open to EVERY player (guild or not).
 //  regular — ordinary hunting jobs posted by townsfolk (never bosses)
@@ -164,8 +168,39 @@ export class Bounties {
     g.ui.questToast('Mukofot olindi', `🪙 ${gold} · ✨ ${xp} XP${extra}${h ? ` (jamoa bonusi +${Math.round((bonus - 1) * 100)}%)` : ''}`);
     bus.emit('questsChanged');
   }
+  // where to go for a mission (regular and guild alike): nearest spawner of the
+  // target, the dungeon gate for dungeon-only targets, the arbiter for arena wins
+  targetOf(m) {
+    if (m.done) return null;
+    const p = this.game.player.pos;
+    if (m.kind === 'pvp') { const n = NPCS.find((x) => x.id === 'arbiter'); return n && { x: n.x, z: n.z }; }
+    if (m.kind === 'chest') return { ...DUNGEON_GATE, dungeonTarget: { x: 1000, z: 0 } };
+    const sps = SPAWNERS.filter((s) => s.type === m.type);
+    if (!sps.length) return null;
+    const over = sps.filter((s) => !s.dungeon);
+    if (over.length) { let best = over[0], bd = 1e9; for (const s of over) { const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < bd) { bd = d; best = s; } } return { x: best.x, z: best.z }; }
+    return { ...DUNGEON_GATE, dungeonTarget: { x: sps[0].x, z: sps[0].z } };
+  }
+  targets() {
+    const out = [];
+    for (const m of this.active) { const t = this.targetOf(m); if (t) out.push({ ...t, guild: m.cat === 'guild' }); }
+    return out;
+  }
+  _dirText(t) {
+    const p = this.game.player.pos;
+    const inD = p.x > 700;
+    const tt = inD && t.dungeonTarget ? t.dungeonTarget : t;
+    const dx = tt.x - p.x, dz = tt.z - p.z, d = Math.hypot(dx, dz);
+    if (d < 25) return 'shu yerda';
+    const a = Math.atan2(dx, -dz); // 0 = north (-Z)
+    const i = ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8;
+    return `${Math.round(d)} m ${DIRS[i]}${t.dungeonTarget && !inD ? ' (zindon kirishi 🌀)' : ''}`;
+  }
   trackerLines() {
-    return this.active.map((m) => ({ name: (m.cat === 'guild' ? '🛡 ' : '📜 ') + missionTitle(m), line: m.done ? 'Bajarildi — B bilan mukofotni oling' : `${m.progress} / ${m.n} · ${m.zone}`, done: m.done }));
+    return this.active.map((m) => {
+      const t = this.targetOf(m);
+      return { name: (m.cat === 'guild' ? '🛡 ' : '📜 ') + missionTitle(m), line: m.done ? 'Bajarildi — B bilan mukofotni oling' : `${m.progress} / ${m.n} · ${m.zone}${t ? ` · ➜ ${this._dirText(t)}` : ''}`, done: m.done };
+    });
   }
   serialize() { return { offers: this.offers, active: this.active, day: this.day, seq: this.seq }; }
 }

@@ -21,6 +21,8 @@ export class Minimap {
         if (sp) out.push(sp.dungeon ? { x: -155, z: -140, dungeonTarget: { x: sp.x, z: sp.z } } : { x: sp.x, z: sp.z });
       }
     }
+    // missions from the board: regular (gold) and guild (blue)
+    if (g.bounties) out.push(...g.bounties.targets());
     return out;
   }
   drawMini(ctx, size) {
@@ -53,7 +55,7 @@ export class Minimap {
       const r = size / 2 - 8;
       const dx = x - size / 2, dy = y - size / 2, dl = Math.hypot(dx, dy);
       if (dl > r) { x = size / 2 + (dx / dl) * r; y = size / 2 + (dy / dl) * r; }
-      this._diamond(ctx, x, y, 6, t.ready ? '#8dff8d' : '#ffd23f');
+      this._diamond(ctx, x, y, 6, t.ready ? '#8dff8d' : t.guild ? '#6fc3ff' : '#ffd23f');
     }
     // enemies
     for (const e of g.enemies.list) {
@@ -95,7 +97,7 @@ export class Minimap {
       ctx.fillStyle = n.markerChar ? '#ffd23f' : '#7fd3ff';
       ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
     }
-    for (const t of this.questTargets()) { const [x, y] = this.toMap(t.x, t.z, size); this._diamond(ctx, x, y, 8, t.ready ? '#8dff8d' : '#ffd23f'); }
+    for (const t of this.questTargets()) { const [x, y] = this.toMap(t.x, t.z, size); this._diamond(ctx, x, y, 8, t.ready ? '#8dff8d' : t.guild ? '#6fc3ff' : '#ffd23f'); }
     // bosses
     for (const e of g.enemies.list) if (e.tier === 'boss' && !e.dead && e.pos.x < DUNGEON_X - 300) { const [x, y] = this.toMap(e.pos.x, e.pos.z, size); ctx.font = '18px serif'; ctx.fillText('💀', x, y + 6); }
     const [gx, gy] = this.toMap(-158, -143, size); ctx.font = '18px serif'; ctx.fillText('🌀', gx, gy + 6);

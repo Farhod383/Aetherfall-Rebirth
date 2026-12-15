@@ -317,6 +317,7 @@ export class Companion {
     }
     if (this.stunT <= 0 && !this.action) {
       let target = this._pickTarget();
+      this._hasTarget = !!target;
       let moveTo = null;
       if (this.role === 'healer') {
         const h = this._healerThink();
@@ -346,7 +347,9 @@ export class Companion {
           const ring = Math.floor(this.slot / 8), k = this.slot % 8;
           const ang = p.yaw + Math.PI + (ring ? (k - 3.5) * 0.4 : (this.slot - 1.5) * 0.55);
           const r = 2.6 + ring * 1.7 + (this.slot % 2) * 0.9;
-          const fx = p.pos.x + Math.sin(ang) * r, fz = p.pos.z + Math.cos(ang) * r;
+          const fp = { x: p.pos.x + Math.sin(ang) * r, z: p.pos.z + Math.cos(ang) * r };
+          g.world.collision.resolve(fp, 0.5); // formation spot inside a wall → nearest free spot
+          const fx = fp.x, fz = fp.z;
           const df = Math.hypot(fx - this.pos.x, fz - this.pos.z);
           if (df > 1.2) moveTo = { x: fx, z: fz, stop: 0.6, run: df > 7 };
           // ambient chatter
@@ -362,6 +365,8 @@ export class Companion {
         if (d > (moveTo.stop || 0.3)) {
           speed = (moveTo.run || d > 8 || this.team === 'B' ? 8.2 : 6.0) * (this.slowT > 0 ? 0.55 : 1);
           mvx = (dx / d) * speed; mvz = (dz / d) * speed;
+          // blocked by a wall: slide along it for a moment instead of pressing into it
+          if (this._detourT > 0) { this._detourT -= dt; const c = Math.cos(this._detourA), s = Math.sin(this._detourA); [mvx, mvz] = [mvx * c - mvz * s, mvx * s + mvz * c]; }
           if (!target) this.yaw = dampAngle(this.yaw, Math.atan2(dx, dz), 10, dt);
         }
       }
@@ -369,7 +374,30 @@ export class Companion {
     if (this.action) { mvx *= this.action.moveMul; mvz *= this.action.moveMul; }
     this.vel.x = mvx + this.vel.x * Math.pow(0.001, dt) * 0; this.vel.z = mvz;
     this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt;
-    g.world.collision.resolve(this.pos, 0.42);
+    const wantX = this.pos.x, wantZ = this.pos.z;
+    const blocked = g.world.collision.resolve(this.pos, 0.42);
+    // stuck detection: wanted to move but the wall ate most of the step
+    const want = Math.hypot(mvx, mvz) * dt;
+    if (want > 0.01) {
+      const got = Math.hypot(this.pos.x - (wantX - mvx * dt), this.pos.z - (wantZ - mvz * dt));
+      if (blocked && got < want * 0.35) this._stuckT = (this._stuckT || 0) + dt; else this._stuckT = Math.max(0, (this._stuckT || 0) - dt * 2);
+      if (this._stuckT > 0.35 && !(this._detourT > 0)) { this._detourA = (Math.random() < 0.5 ? 1 : -1) * rand(1.1, 1.6); this._detourT = rand(0.6, 1.1); }
+      // hopelessly wedged and the leader is away: rejoin beside the leader
+      if (this._stuckT > 2.5 && this.team === 'A' && !this._hasTarget) {
+        const lp = g.player.pos;
+        if (Math.hypot(lp.x - this.pos.x, lp.z - this.pos.z) > 5) this.placeNear(lp);
+        this._stuckT = 0;
+      }
+    } else this._stuckT = 0;
+    // not getting any closer to a far-away leader for 3 s (walled in, wrong side of a
+    // building): rejoin beside the leader instead of pressing against the wall
+    if (this.team === 'A' && !this._hasTarget && g.party?.mode !== 'hold') {
+      const dl = Math.hypot(g.player.pos.x - this.pos.x, g.player.pos.z - this.pos.z);
+      if (dl > 12) {
+        if (this._bestD === undefined || dl < this._bestD - 0.5) { this._bestD = dl; this._noGainT = 0; }
+        else if ((this._noGainT = (this._noGainT || 0) + dt) > 3) { this.placeNear(g.player.pos); this._bestD = undefined; this._noGainT = 0; }
+      } else { this._bestD = undefined; this._noGainT = 0; }
+    }
     this.pos.y = g.world.getHeight(this.pos.x, this.pos.z);
     // model
     this.model.root.position.copy(this.pos);
@@ -388,9 +416,16 @@ export class Companion {
     this.label.visible = Math.hypot(this.pos.x - g.camera.position.x, this.pos.z - g.camera.position.z) < 45;
   }
   placeNear(pos) {
-    const ang = Math.random() * Math.PI * 2;
-    this.pos.set(pos.x + Math.cos(ang) * 2.2, 0, pos.z + Math.sin(ang) * 2.2);
-    this.game.world.collision.resolve(this.pos, 0.42);
+    // try several spots around the leader, keep the first that is not inside a wall
+    const col = this.game.world.collision;
+    for (let k = 0; k < 10; k++) {
+      const ang = Math.random() * Math.PI * 2, r = 2 + Math.random() * 2.5;
+      this.pos.set(pos.x + Math.cos(ang) * r, 0, pos.z + Math.sin(ang) * r);
+      const t = { x: this.pos.x, z: this.pos.z };
+      if (!col.resolve(t, 0.5)) break;
+      if (k === 9) this.pos.set(t.x, 0, t.z);
+    }
+    col.resolve(this.pos, 0.42);
     this.pos.y = this.game.world.getHeight(this.pos.x, this.pos.z);
   }
   setVisible(v) { this.model.root.visible = v; this.label.visible = v; this.spawned = v; }

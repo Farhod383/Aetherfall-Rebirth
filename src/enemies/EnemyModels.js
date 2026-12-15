@@ -31,7 +31,7 @@ const SPECS = {
   // story bosses
   dire_wolf: { beast: 'wolf', height: 4.4, radius: 2.4, tint: '#3a3036', glow: 0x5a0010 },
   fallen_knight: { look: { body: 'knight', alt: true, tint: '#2c2c36', weaponFinish: 'dark', hair: 'long', hairColor: '#d8d2c4', beard: true, skin: 'light', wear: { pauldron: true, bracers: true, belt: true } }, weapon: 'greatsword', offhand: 'shield', style: 'greatsword', attack: 'slam', scale: 2.1, height: 3.9, radius: 1.2, glow: 0x1a0800 },
-  dimmed_light: { look: { body: 'rogue_hooded', tint: '#e6eefa', skin: 'light' }, weapon: 'staff', style: 'staff', attack: 'cast', scale: 2.3, height: 4.2, radius: 1.2, glow: 0x2a4a7a, opacity: 0.82, float: 0.6 },
+  dimmed_light: { look: { body: 'rogue_hooded', tint: '#e6eefa', skin: 'light' }, weapon: 'staff', style: 'staff', attack: 'cast', scale: 2.3, height: 4.2, radius: 1.2, glow: 0x2a4a7a, opacity: 0.82, float: 0.12 },
 };
 export const ENEMY_SPECS = SPECS;
 

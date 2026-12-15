@@ -186,6 +186,8 @@ export class HUD {
 
   update(dt) {
     const g = this.game, p = g.player, $ = this.$;
+    // mission distance/direction text stays current while walking
+    if (g.bounties?.active.length) { this._trkT = (this._trkT || 0) + dt; if (this._trkT > 1) { this._trkT = 0; this.renderTracker(); } }
     const key = (p.myriad ? 'm' + p.form : '') + p.classId;
     if (this.isDirty || key !== this._hotbarKey) { this._renderHotbar(); this.isDirty = false; this.notifySkills(p.skillPoints > 0); }
     // bars

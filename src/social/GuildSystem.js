@@ -19,6 +19,7 @@ function memberLook(m, i) {
   return { body, hair: hairs[i % hairs.length], hairColor: HAIR_COLORS[(i * 3) % HAIR_COLORS.length], beard: !f && i % 2 === 0, alt: i % 2 === 1, showHelmet: false };
 }
 
+export const SUMMON_MAX = 8;
 export const RANKS = ['Lider', 'O\'rinbosar', 'Faxriy a\'zo', 'A\'zo', 'Yangi a\'zo'];
 export const EMBLEMS = ['⚔️', '🐉', '🦁', '🦅', '🐺', '🌙', '☀️', '🔥', '❄️', '⚡', '🌸', '👑', '🛡️', '💎'];
 export const EMBLEM_COLORS = ['#c9a227', '#c0303a', '#4a7aff', '#2fa86a', '#8a5ad8', '#e0e0e0', '#ff8a3d', '#2c2c34'];
@@ -85,7 +86,7 @@ export class GuildSystem {
       this.idlers.push({ member: m, person });
     });
   }
-  // ---- the leader calls the whole guild: EVERY member comes, online or not ----
+  // ---- the leader calls the deputies: up to 8 O'rinbosar come, online or not ----
   canSummon() { return this.d && this.d.members.find((m) => m.kind === 'player')?.rank === 0; }
   summon() {
     const g = this.game;
@@ -94,8 +95,9 @@ export class GuildSystem {
     if (this.summoned.length || this.summonId) return 'Gildiya allaqachon siz bilan';
     const sid = this.summonId = Date.now();
     if (g.pvp?.active) return 'Kolizey jangi paytida chaqirib bo\'lmaydi';
-    const online = this.d.members.filter((m) => m.kind === 'ai');
-    if (!online.length) return 'Gildiyada chaqiriladigan a\'zo yo\'q — avval a\'zo qabul qiling';
+    // the leader calls the deputies (O'rinbosar), up to 8 — all of them come, online or not
+    const online = this.d.members.filter((m) => m.kind === 'ai' && m.rank === 1).slice(0, SUMMON_MAX);
+    if (!online.length) return 'O\'rinbosar yo\'q — A\'zolar bo\'limida ▲ bilan a\'zolarni o\'rinbosar qiling';
     for (const m of online) m.online = true;
     for (const it of this.idlers) { it.person.removed = true; it.person.model.root.visible = false; if (it.person.label) it.person.label.visible = false; }
     // members arrive in small waves so a big guild does not freeze the frame
@@ -110,7 +112,7 @@ export class GuildSystem {
       if (i < 3) setTimeout(() => this.say(m.name, def.lines.join[i % def.lines.join.length]), 400 + i * 700);
       if (i === online.length - 1) g.ui.toast(`Gildiyaning ${this.summoned.length} a'zosi yetib keldi`);
     }, Math.floor(i / 4) * 450));
-    this.say(g.player.name, '📯 Butun gildiya, menga ergashinglar!');
+    this.say(g.player.name, '📯 O\'rinbosarlar, menga ergashinglar!');
     g.ui.banner(`${this.d.emblem} GILDIYA YIG'ILDI`, `${online.length} a'zo chaqiruvga javob berdi — hamma siz bilan boradi`);
     g.audio.play('questAccept');
     return null;
@@ -202,7 +204,6 @@ export class GuildSystem {
         else { this.say(c.name, 'Taklif uchun rahmat! Gildiyaga qo\'shildim.'); this.addRep(5); }
         g.ui.questToast('Yangi a\'zo', `${c.name} gildiyaga qo'shildi`);
         g.audio.play('questAccept');
-        if (this.summoned.length && this.summonId) this._joinSummoned(m);
       } else {
         const why = rival ? pick([`${rival.name}ga sodiqman, uzr.`, 'Hozircha o\'z gildiyamni tashlab ketolmayman.', 'Gildiyangiz kuchliroq bo\'lsa, o\'ylab ko\'raman.']) : pick(['Uzr, hozircha yolg\'iz yurmoqchiman.', 'Keyinroq, balki.']);
         g.ui.chat.system(`✉️ ${c.name}: «${why}»`, 'guild');

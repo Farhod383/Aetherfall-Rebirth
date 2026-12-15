@@ -151,7 +151,7 @@ export class Aldren extends Enemy {
 // Ilvira, the Dimmed Light: a shard of the Creator's own light gone cold. Sweeping
 // beams, falling stars, and at half health she splits off a mirrored echo.
 export class Ilvira extends Enemy {
-  constructor(game, type, level, spawn) { super(game, type, level, spawn); this.floatY = 0.8; this.echoes = []; }
+  constructor(game, type, level, spawn) { super(game, type, level, spawn); this.floatY = 0.15; this.echoes = []; }
   chooseAttack(d) {
     const g = this.game, p = this.target || this.player;
     if (!this.enraged && this.hp < this.maxHp * 0.5) {
