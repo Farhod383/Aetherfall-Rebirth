@@ -25,8 +25,8 @@ const WEAPONS = {
   axe2:         { id: 'weapon:axe2', len: 1.3, kay: true },
   staff:        { id: 'weapon:staff', len: 1.75, kay: true },
   wand:         { id: 'weapon:wand', len: 0.5, kay: true },
-  bow:          { id: 'prop:w_Bow_Wooden', len: 1.35, bow: true },
-  gun:          { id: 'weapon:gun', len: 0.7, kay: true },
+  bow:          { id: 'prop:w_Bow_Wooden', len: 1.35, bow: true, rot: [0, Math.PI, 0] },   // string toward the archer
+  gun:          { id: 'weapon:gun', len: 0.7, kay: true, rot: [0, Math.PI, 0] },            // muzzle forward
   myriad_lance: { id: 'prop:w_Spear', len: 2.1, glow: true },
   myriad_scythe:{ id: 'prop:w_Scythe', len: 1.9, glow: true },
   myriad_cannon:{ id: 'weapon:myriad_cannon', len: 1.1, kay: true, glow: true },
@@ -253,6 +253,9 @@ export class HumanCharacter {
     } else if (W.book || W.mug) {
       grip.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2)));
     }
+    // per-weapon correction for models whose front faces the other way
+    const R = (typeof window !== 'undefined' && window.__wrot?.[type]) || W.rot;
+    if (R) grip.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(R[0], R[1], R[2])));
     const metal = !W.kay;
     inner.traverse((m) => {
       if (!m.isMesh) return;
